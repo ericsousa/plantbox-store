@@ -1,0 +1,66 @@
+.carrinho {
+    max-width: 1000px;
+    margin: 24px auto;
+    padding: 16px;
+  }
+  .lista {
+    display: grid;
+    gap: 12px;
+  }
+  .item {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    align-items: center;
+  }
+  .thumb {
+    width: 120px;
+    height: 90px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #f3f4f6;
+  }
+  .info {
+    flex: 1;
+    display: grid;
+    gap: 8px;
+  }
+  .preco {
+    font-weight: 700;
+  }
+  .qtd input {
+    width: 80px;
+    padding: 6px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+  }
+  .acoes {
+    display: flex;
+    gap: 8px;
+  }
+  .resumo {
+    margin-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .botoes {
+    display: flex;
+    gap: 8px;
+  }
+  .btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: #2f9e41;
+    color: #fff;
+    border: none;
+  }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid #e5e7eb;
+  }
