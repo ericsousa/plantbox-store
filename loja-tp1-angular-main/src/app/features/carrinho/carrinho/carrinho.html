@@ -1,5 +1,5 @@
 <section class="carrinho">
-    <h2>Seu Carrinho</h2>
+    <h2>Meu Carrinho</h2>
 
     @if (produtos().length === 0) {
         <p>Seu carrinho está vazio.</p>
@@ -27,7 +27,7 @@
             <p>Total: <strong>R$ {{ total().toFixed(2)}}</strong></p>
             <div class="botoes">
                 <button class="btn ghost" (click)="limpar()">Limpar Carrinho</button>
-                <button class="btn primary" (click)="checkout()">FinalizarCompra</button>
+                <button class="btn primary" (click)="checkout()">Finalizar Compra</button>
             </div>
         </div>
     }
