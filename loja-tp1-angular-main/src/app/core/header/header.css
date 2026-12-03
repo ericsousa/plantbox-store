@@ -60,7 +60,7 @@ header img{
   .badge {
     position: absolute;
     top: -15px;
-    right: -6px;
+    right: -15px;
     background: #d32f2f;
     color: #fff;
     padding: 1px 1px;
