@@ -6,9 +6,9 @@
         <a class="btn primary" (click)="continuarComprando()">Continuar comprando</a>
     } @else {
         <div class="lista">
-            @for {item of produtos(); track item.produto.id} {
+            @for (item of produtos(); track item.produto.id) {
                 <div class="lista">
-                    <img class ="thumb" [src]="item.produto.imageUrl" [alt]="item.produto.name"/>
+                    <img class ="thumb" [src]="item.produto.imageUrl" [alt]="item.produto.nome"/>
                     <div class="info">
                         <h3>{{ item.produto.nome }}</h3>
                         <p class="preco">R$ {{ (item.produto.id).toFixed(2) }}</p>
