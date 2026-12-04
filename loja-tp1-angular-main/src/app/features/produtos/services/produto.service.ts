@@ -11,7 +11,7 @@ export class ProdutoService {
   private logger = inject(LoggerService);
   private http = inject(HttpClient);
 
-  private apiUrl = 'https://fakestoreapi.com/products';
+  private apiUrl = 'http://localhost:3000/api/produtos';
 
 
 

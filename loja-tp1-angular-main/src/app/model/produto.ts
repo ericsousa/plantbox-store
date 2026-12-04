@@ -11,15 +11,14 @@ export interface Produto {
 } 
 export class ProdutoMapper{
     static fromJson(json: any):Produto{
-        let _estado = estados[Math.floor(Math.random() * estados.length)]
         return {
-            id: json.id,
-            nome: json.title,
-            preco: json.price,
-            descricao: json.description,
-            imageUrl: json.image,
-            promo: json.id % 5 == 0 && _estado != 'esgotado',
-            estado: _estado
+        id: json.id,
+        nome: json.nome,
+        preco: json.preco,
+        descricao: '',
+        imageUrl: json.imagemUrl,
+        promo: false,
+        estado: json.estoque > 0 ? 'novo' : 'esgotado'
         }
     }
     static toJson(produto: Produto): any{
