@@ -1,16 +1,23 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { Produto } from '../../../model/produto';
-import { QuantidadeControle } from "../../../shared/quantidade-controle/quantidade-controle";
-import { CurrencyPipe } from '@angular/common';
+import { QuantidadeControle} from "../../../shared/quantidade-controle/quantidade-controle";
 import { DescontoPipe } from '../../../shared/pipes/desconto-pipe';
 import { Truncar } from '../../../shared/pipes/truncar-pipe';
 import { CarrinhoService } from '../../carrinho/services/carrinho.service';
+import { LOCALE_ID, NgModule } from '@angular/core';
+import localePt from '@angular/common/locales/pt';
+import {registerLocaleData, DecimalPipe, CurrencyPipe} from '@angular/common';
+
+registerLocaleData(localePt);
 
 @Component({
   selector: 'app-card-produto',
   imports: [QuantidadeControle, CurrencyPipe, DescontoPipe, Truncar],
   templateUrl: './card-produto.html',
   styleUrl: './card-produto.css',
+  providers: [
+    {provide: LOCALE_ID, useValue: 'pt' }
+  ]
 })
 export class CardProduto {
   carrinhoService = inject(CarrinhoService)
