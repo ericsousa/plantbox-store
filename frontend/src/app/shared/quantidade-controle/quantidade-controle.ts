@@ -1,4 +1,5 @@
 import { Component, model } from '@angular/core';
+import { Produto } from '../../model/produto';
 
 @Component({
   selector: 'app-quantidade-controle',
@@ -8,7 +9,7 @@ import { Component, model } from '@angular/core';
 })
 export class QuantidadeControle {
   contador = model<number>(1);
-
+  
   decrementar(){
     
     this.contador.set(Math.max(0,this.contador()-1));
@@ -16,7 +17,7 @@ export class QuantidadeControle {
   }
 
   incrementar(){
-    this.contador.update(v => Math.min(99,v+1)); //mudar o valor 99 para o atributo .estoque quando ser implementado
+    this.contador.update(v => Math.min(99,v+1)); //quantidade controle é obsoleto com o layout novo.
 
   }
 }
