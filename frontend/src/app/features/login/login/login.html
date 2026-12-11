@@ -1,0 +1,61 @@
+<section class="login-page">
+    <div class="card">
+        <h2>Entrar</h2>
+        <p class="sub">Acesse com sua conta</p>
+        
+        <form #formLogin="ngForm" (ngSubmit)="entrar(formLogin)" novalidate>
+        <label for="login-email">E-mail</label>
+        <input id="login-email" type="email" name="email"
+               [(ngModel)]="dadosLogin.email" required email />
+        @if (formLogin.submitted && formLogin.controls['email'].invalid) {
+          <small class="erro">Informe um e-mail válido.</small>
+        }
+
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" type="password" name="senha"
+                [(ngModel)]="dadosLogin.senha" required />
+        @if (formLogin.submitted && formLogin.controls['senha'].invalid) {
+            <small class="erro">Informe a senha.</small>
+        }
+
+        @if (erroLogin()) {
+            <p class="erro">{{erroLogin()}}</p>
+        }
+        <button type="submit">Entrar</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Criar Conta</h2>
+        <p class="sub">Cadastra-se para comprar</p>
+
+        <form #formCadastro="ngForm" (ngSubmit)="cadastrar(formCadastro)" novalidate>
+        <label for="cad-nome">Nome</label>
+        <input id="cad-nome" type="text" name="nome"
+                [(ngModel)]="dadosCadastro.nome" required minlength="2" />
+            @if (formCadastro.submitted && formCadastro.controls['nome'].invalid) {
+              <small class="erro">Informe seu nome.</small>
+            }
+
+        <label for="cad-email">Email</label>
+        <input id="cad-email" type="email" name="email"
+                [(ngModel)]="dadosCadastro.email" required email />
+            @if (formCadastro.submitted && formCadastro.controls['email'].invalid) {
+            <small class="erro">Informe um e-mail válido.</small>
+            }
+
+        <label for="cad-senha">Senha</label>
+        <input id="cad-senha" type="password" name="senha"
+                [(ngModel)]="dadosCadastro.senha" required minlength="6"/>
+            @if (formCadastro.submitted && formCadastro.controls['senha'].invalid) {
+            <small class="erro">A senha precisa ter pelo menos 6 caracteres.</small>
+            }
+
+    @if(erroCadastro()){
+        <p class="erro">{{erroCadastro()}}</p>
+    }
+    <button type="submit">Cadastrar</button>
+    
+    </form>
+    </div>
+</section>
