@@ -5,6 +5,7 @@ import { CurrencyPipe, registerLocaleData } from '@angular/common';
 import { DescontoPipe } from '../../../shared/pipes/desconto-pipe';
 import { Truncar } from '../../../shared/pipes/truncar-pipe';
 import { CarrinhoService } from '../../carrinho/services/carrinho.service';
+import { Carrinho } from '../../carrinho/carrinho/carrinho';
 import localePt from '@angular/common/locales/pt';
 
 registerLocaleData(localePt);
@@ -29,7 +30,4 @@ export class CardProduto {
     this.carrinhoService.adicionar(this.produto(), this.quantidade())
   }
 
-  onView(){
-    this.view.emit(this.produto().id)
-  }
 }
