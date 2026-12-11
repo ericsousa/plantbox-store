@@ -1,9 +1,10 @@
 // Ponto de entrada da API: cria o servidor, liga os middlewares e as rotas.
 
 import 'dotenv/config'; // carrega o .env (precisa ser o primeiro import)
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { pool } from './db';
+import { authRouter } from './routes/auth.routes';
 import { produtosRouter } from './routes/produtos.routes';
 
 const app = express();
@@ -19,17 +20,18 @@ app.get('/api/health', (_req, res) => {
 
 // Rota para verificar se a API consegue consultar o PostgreSQL (Neon)
 app.get('/api/health/db', async (_req, res) => {
-    try {
-        const result = await pool.query('SELECT NOW() AS agora');
-        res.json({ ok: true, banco: 'conectado', agora: result.rows[0].agora });
-    } catch (erro) {
-        console.error('[GET /api/health/db] Falha ao conectar no banco:', erro);
-        res.status(500).json({ ok: false, erro: 'Não foi possível conectar ao banco de dados' });
-    }
+    const result = await pool.query('SELECT NOW() AS agora');
+    res.json({ ok: true, banco: 'conectado', agora: result.rows[0].agora });
 });
 
-// Tudo que começar com /api/produtos vai para o produtosRouter
+app.use('/api/auth', authRouter);
 app.use('/api/produtos', produtosRouter);
+
+// Erros não tratados nas rotas caem aqui (ex.: banco fora do ar)
+app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(erro);
+    res.status(500).json({ erro: 'Erro interno no servidor' });
+});
 
 // Exporta o app do Express para rodar como Serverless Function na Vercel
 export default app;
