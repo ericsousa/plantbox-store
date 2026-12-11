@@ -11,7 +11,7 @@
                     <img class ="thumb" [src]="item.produto.imageUrl" [alt]="item.produto.nome"/>
                     <div class="info">
                         <h3>{{ item.produto.nome }}</h3>
-                        <p class="preco">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</p>
+                        <p class="preco">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}</p>
                         <div class="qtd">
                             <label>Qtd</label>
                             <input type="number" min="1" [value]="item.quantidade" {input}="atualizar(item.produto.id, $event)"/>
@@ -24,7 +24,7 @@
             }
         </div>
         <div class="resumo">
-            <p>Total: <strong>{{ total() | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}</strong></p>
+            <p>Total: <strong> {{ total() | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}</strong></p>
             <div class="botoes">
                 <button class="btn ghost" (click)="limpar()">Limpar Carrinho</button>
                 <button class="btn primary" (click)="checkout()">Finalizar Compra</button>

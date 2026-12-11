@@ -1,11 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { CommonModule, CurrencyPipe, registerLocaleData } from '@angular/common';
+import { Component, inject, LOCALE_ID, NgModule} from '@angular/core';
 import { CarrinhoService } from '../services/carrinho.service';
 import { Router } from '@angular/router';
-import { LOCALE_ID, NgModule } from '@angular/core';
-import localePt from '@angular/common/locales/pt';
-import {registerLocaleData, DecimalPipe, CurrencyPipe, CommonModule} from '@angular/common';
 
-registerLocaleData(localePt);
+import localePt from '@angular/common/locales/pt';
 
 @Component({
   selector: 'app-carrinho',
@@ -14,7 +12,7 @@ registerLocaleData(localePt);
   styleUrl: './carrinho.css',
   providers: [
     {provide: LOCALE_ID, useValue: 'pt' }
-  ]
+  ],
 })
 export class Carrinho {
   private carrinho = inject(CarrinhoService);
@@ -40,7 +38,7 @@ export class Carrinho {
   }
   checkout() {
     alert(`Simulando checkout. Total: R$ ${this.total().toFixed(2)}`);
-      this.limpar();
+    this.limpar();
     this.router.navigate(['/produtos'])
   }
 
