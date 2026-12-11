@@ -8,6 +8,7 @@ export interface Produto {
     imageUrl?: string;
     promo?: boolean;
     estado?: 'novo' | 'usado' | 'esgotado';
+    estoque: number
 } 
 export class ProdutoMapper{
     static fromJson(json: any):Produto{
@@ -18,7 +19,8 @@ export class ProdutoMapper{
         descricao: '',
         imageUrl: json.imagemUrl,
         promo: false,
-        estado: json.estoque > 0 ? 'novo' : 'esgotado'
+        estado: json.estoque > 0 ? 'novo' : 'esgotado',
+        estoque: json.estoque
         }
     }
     static toJson(produto: Produto): any{
@@ -28,7 +30,8 @@ export class ProdutoMapper{
             price: produto.preco,
             description: produto.descricao,
             image: produto.imageUrl,
-            category: 'general' 
+            category: 'general', 
+            estoque: produto.estoque
         }
     }
 }
