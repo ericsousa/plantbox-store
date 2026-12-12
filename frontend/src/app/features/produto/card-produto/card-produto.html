@@ -27,25 +27,14 @@
 
         
         <div class="preco-container">
-            
-            @if(produto().promo){
-                <div class = "preco-grupo">
-                    <span class="preco desconto">
-                    {{ produto().preco | desconto: 10 | currency:'BRL':'symbol':'1.2-2'}}
-                        </span>
-                        <span class="preco original">
-                            {{ produto().preco | currency:'BRL':'symbol':'1.2-2'}}
-                                </span>
-                </div>
-            }
-            @else {
                 <span class="preco">
-                    {{ produto().preco | currency:'BRL':'symbol':'1.2-2':'pt-BR'}}
+                    {{ produto().preco | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}
                 </span>
-            } 
+
             <!-- @if(produto().estado != 'esgotado'){
                 <app-quantidade-controle [(contador)]="quantidade"></app-quantidade-controle>
             }  -->
+            <a class="estoque">Estoque: {{produto().estoque}}</a>
         </div>
 
         <div class="acoes">

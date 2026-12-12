@@ -7,10 +7,16 @@
             <span class="cart-icon">Carrinho</span>
             <span class="badge">{{qtdCarrinho()}}</span>
         </a>
-        <!-- Re-estruturar o cart wrapper para ser plain text ao inves de utilizar badge -->
-        <a routerLink="/Pedidos">Meus Pedidos</a>
-        <a routerLink="/Admin">Admin</a>
-        <a routerLink="/Login">Sair</a>
+
+        @if (auth.logado()){
+            <a routerLink="/Pedidos">Meus Pedidos</a>
+            @if (auth.ehAdmin()){
+                <a routerLink="/Admin">Admin</a>
+            }
+            <a href="javascript:void(0)" (click)="sair()">Sair</a>
+        } @else {
+            <a routerLink="/Login">Entrar</a>
+        }
         <!-- <a routerLink="/sobre">Sobre</a> -->
          <!-- /Admin, /Login e /Pedidos não estão implementados ainda, Sair vai mandar devolta para a pagina de login. -->
     </nav>

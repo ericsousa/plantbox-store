@@ -25,27 +25,11 @@ export class ListaProdutos {
   apenasPromo = signal(false);
 
  produtosExibidos = computed(() => 
-  this.apenasPromo() ? 
- this.produtos().filter(p => p.promo) :
  this.produtos());
 
- alternarPromo(){
-  this.apenasPromo.update(v => !v)
- }
 
   
 
 
-  onViewProduct(id: number){
-  alert('Visualizando produto id: ' + id);
-  }
-  onAddProduct(produto: {id: number, qtd: number}){
-    alert('Adicionado produto'+produto.id+' | quantidade: '+produto.qtd);
-
-  }
-
-onCreateProduct(rota: string){
-this.router.navigateByUrl(rota);
-}
 
 }

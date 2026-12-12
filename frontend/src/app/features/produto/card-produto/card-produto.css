@@ -74,6 +74,11 @@
   font-size: larger;
 }
 
+.estoque {
+  color: #696969;
+  font-size: larger;
+}
+
 .acoes {
   display: flex;
   gap: 12px;

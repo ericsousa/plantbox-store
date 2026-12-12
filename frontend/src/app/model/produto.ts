@@ -30,7 +30,7 @@ export class ProdutoMapper{
             price: produto.preco,
             description: produto.descricao,
             image: produto.imageUrl,
-            category: 'general',
+            category: 'general', 
             estoque: produto.estoque
         }
     }

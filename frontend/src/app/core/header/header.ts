@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CarrinhoService } from '../../features/carrinho/services/carrinho.service';
+import { AuthService } from '../services/auth/auth.service';
 
 @Component({
   selector: 'app-header',
@@ -13,6 +14,7 @@ export class Header {
   titulo = input.required<string>()
   textoSobre = output<string>();
   private carrinho = inject(CarrinhoService)
+  protected readonly auth = inject(AuthService);
 
   qtdCarrinho = this.carrinho.qtdItens;
 
@@ -22,6 +24,10 @@ export class Header {
 
   exibirMensagem(msg: string): void {
     alert(msg);
+  }
+
+  sair(): void{
+    this.auth.sair();
   }
   
 }
