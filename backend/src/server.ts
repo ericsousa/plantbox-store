@@ -29,7 +29,8 @@ app.use('/api/produtos', produtosRouter);
 
 // Erros não tratados nas rotas caem aqui (ex.: banco fora do ar)
 app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(erro);
+    const codigo = erro instanceof Error && 'code' in erro ? erro.code : undefined;
+    console.error('[API] Falha ao processar requisição.', codigo ?? 'sem código');
     res.status(500).json({ erro: 'Erro interno no servidor' });
 });
 
