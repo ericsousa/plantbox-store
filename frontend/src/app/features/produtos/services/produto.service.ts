@@ -3,6 +3,7 @@ import { LoggerService } from '../../../core/services/logger/logger.service';
 import { Produto, ProdutoMapper } from '../../../model/produto';
 import { catchError, delay, map, Observable, of } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
+import { API_URL } from '../../../core/config/api';
 
 @Injectable({
   providedIn: 'root'
@@ -11,7 +12,7 @@ export class ProdutoService {
   private logger = inject(LoggerService);
   private http = inject(HttpClient);
 
-  private apiUrl = 'http://localhost:3000/api/produtos';
+private apiUrl = `${API_URL}/produtos`;
 
 
 

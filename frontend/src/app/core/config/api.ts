@@ -1,0 +1,1 @@
+export const API_URL = 'https://plantbox-api.vercel.app/api';
