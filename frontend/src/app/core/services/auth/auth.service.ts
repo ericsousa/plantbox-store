@@ -2,14 +2,13 @@ import { computed, inject, Injectable, signal } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
 import { Router } from "@angular/router";
 import { Observable, tap } from "rxjs";
-import { sign } from "crypto";
-import { text } from "stream/consumers";
+import { API_URL } from '../../config/api';
 
 export interface Usuario{
     id: number;
     nome: string;
     email: string;
-    admin: boolean;
+    isAdmin: boolean;
 }
 
 interface RespostaAuth {
@@ -26,15 +25,15 @@ const CHAVE_USUARIO = 'plantbox_usuario';
 export class AuthService {
     private http = inject(HttpClient);
     private router = inject(Router);
-    private apiUrl = 'http://localhost:3000/api/auth';
+    private apiUrl = `${API_URL}/auth`;
 
     private _token = signal<string | null>(this._lerToken());
     private _usuario = signal<Usuario | null>(this._lerUsuario());
 
     token = this._token.asReadonly();
     usuario = this._usuario.asReadonly();
-    logado = computed(() => this._token !== null);
-    ehAdmin = computed(() => this._usuario()?.admin === true);
+    logado = computed(() => this._token() !== null);
+    ehAdmin = computed(() => this._usuario()?.isAdmin === true);
 
     login(email: string, senha: string): Observable<RespostaAuth> {
         return this.http
@@ -50,7 +49,7 @@ export class AuthService {
 
     sair(): void{
         this._token.set(null);
-        this._token.set(null);
+        this._usuario.set(null);
         try{
             localStorage.removeItem(CHAVE_TOKEN);
             localStorage.removeItem(CHAVE_USUARIO);

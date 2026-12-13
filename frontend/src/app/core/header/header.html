@@ -9,13 +9,13 @@
         </a>
 
         @if (auth.logado()){
-            <a routerLink="/Pedidos">Meus Pedidos</a>
+            <a routerLink="/pedidos">Meus Pedidos</a>
             @if (auth.ehAdmin()){
-                <a routerLink="/Admin">Admin</a>
+                <a routerLink="/admin">Admin</a>
             }
             <a href="javascript:void(0)" (click)="sair()">Sair</a>
         } @else {
-            <a routerLink="/Login">Entrar</a>
+            <a routerLink="/login">Entrar</a>
         }
         <!-- <a routerLink="/sobre">Sobre</a> -->
          <!-- /Admin, /Login e /Pedidos não estão implementados ainda, Sair vai mandar devolta para a pagina de login. -->
