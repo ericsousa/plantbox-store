@@ -1,0 +1,199 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router, UrlTree } from '@angular/router';
+import { routes } from '../../app.routes';
+import { API_URL } from '../../core/config/api';
+import { autenticadoGuard } from '../../core/guards/auth.guard';
+import { AuthService, Usuario } from '../../core/services/auth/auth.service';
+import { Pedidos } from './pedidos';
+import { PedidoHistorico } from './services/pedido.service';
+
+describe('Pedidos', () => {
+  let fixture: ComponentFixture<Pedidos>;
+  let component: Pedidos;
+  let httpMock: HttpTestingController;
+  let usuario: ReturnType<typeof signal<Usuario | null>>;
+  const meusPedidosUrl = `${API_URL}/pedidos/meus`;
+
+  const pedidosExemplo: PedidoHistorico[] = [
+    {
+      id: 12,
+      total: 109.8,
+      status: 'FINALIZADO',
+      criadoEm: '2026-04-19T14:30:00.000Z',
+      itens: [
+        {
+          produtoId: 1,
+          nome: 'Samambaia',
+          imagemUrl: 'https://placehold.co/300x200?text=Samambaia',
+          quantidade: 2,
+          precoUnitario: 29.9,
+        },
+        {
+          produtoId: 2,
+          nome: 'Jiboia',
+          imagemUrl: '',
+          quantidade: 1,
+          precoUnitario: 50,
+        },
+      ],
+    },
+  ];
+
+  beforeEach(async () => {
+    usuario = signal<Usuario | null>({
+      id: 1,
+      nome: 'Maria',
+      email: 'maria@plantbox.com',
+      isAdmin: false,
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [Pedidos],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            usuario: usuario.asReadonly(),
+            logado: signal(true).asReadonly(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(Pedidos);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('exibe carregamento e depois lista pedidos com itens, subtotais e total em reais', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Carregando seus pedidos...');
+
+    const req = httpMock.expectOne(meusPedidosUrl);
+    expect(req.request.method).toBe('GET');
+    req.flush(pedidosExemplo);
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Pedido #12');
+    expect(texto).toContain('FINALIZADO');
+    expect(texto).toContain('Samambaia');
+    expect(texto).toContain('29,90');
+    expect(texto).toContain('59,80');
+    expect(texto).toContain('Jiboia');
+    expect(texto).toContain('109,80');
+  });
+
+  it('exibe estado vazio com link para /produtos quando não há pedidos', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(meusPedidosUrl).flush([]);
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Você ainda não fez nenhum pedido.');
+    const link = fixture.nativeElement.querySelector('a[href="/produtos"]');
+    expect(link).toBeTruthy();
+  });
+
+  it('exibe erro diferenciado do estado vazio e recarrega ao clicar em Tentar novamente', () => {
+    fixture.detectChanges();
+    httpMock
+      .expectOne(meusPedidosUrl)
+      .flush({ erro: 'Falha ao consultar pedidos' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Falha ao consultar pedidos');
+    expect(texto).not.toContain('Você ainda não fez nenhum pedido.');
+
+    const botao = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(botao.textContent).toContain('Tentar novamente');
+    botao.click();
+    fixture.detectChanges();
+
+    expect(component.carregando()).toBe(true);
+    httpMock.expectOne(meusPedidosUrl).flush(pedidosExemplo);
+    fixture.detectChanges();
+
+    expect(component.pedidos().length).toBe(1);
+    expect(component.erro()).toBe('');
+  });
+
+  it('limpa pedidos anteriores e recarrega ao trocar de usuário logado', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(meusPedidosUrl).flush(pedidosExemplo);
+    fixture.detectChanges();
+    expect(component.pedidos().length).toBe(1);
+
+    // Troca para outro usuário: não deve manter dados do usuário anterior
+    usuario.set({
+      id: 2,
+      nome: 'João',
+      email: 'joao@plantbox.com',
+      isAdmin: false,
+    });
+    fixture.detectChanges();
+
+    expect(component.pedidos()).toEqual([]);
+    const reqNovoUsuario = httpMock.expectOne(meusPedidosUrl);
+    reqNovoUsuario.flush([]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Você ainda não fez nenhum pedido.');
+    expect(fixture.nativeElement.textContent).not.toContain('Samambaia');
+
+    // Deslogar também garante lista limpa sem disparar requisição
+    usuario.set(null);
+    fixture.detectChanges();
+    expect(component.pedidos()).toEqual([]);
+    httpMock.expectNone(meusPedidosUrl);
+  });
+});
+
+describe('Rota /pedidos e autenticadoGuard', () => {
+  it('registra /pedidos antes do curinga ** com autenticadoGuard', () => {
+    const idxPedidos = routes.findIndex((r) => r.path === 'pedidos');
+    const idxWildcard = routes.findIndex((r) => r.path === '**');
+
+    expect(idxPedidos).toBeGreaterThan(-1);
+    expect(idxPedidos).toBeLessThan(idxWildcard);
+    expect(routes[idxPedidos].canActivate).toContain(autenticadoGuard);
+  });
+
+  it('redireciona visitante para /login e libera usuário autenticado', () => {
+    const logado = signal(false);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: AuthService,
+          useValue: { logado },
+        },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const executarGuard = () =>
+      TestBed.runInInjectionContext(() => autenticadoGuard({} as any, {} as any));
+
+    const resVisitante = executarGuard();
+    expect(router.serializeUrl(resVisitante as UrlTree)).toBe('/login');
+
+    logado.set(true);
+    expect(executarGuard()).toBe(true);
+  });
+});
