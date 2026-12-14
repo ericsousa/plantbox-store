@@ -1,22 +1,54 @@
-# PlantBox — Contrato da API e Banco de Dados
+# PlantBox — Contrato da API, Banco de Dados e Ambientes
 
-## Estado Atual vs. Planejado
+## Visão Geral da API
 
-- **Implementado hoje** (mock em memória em `backend/src/data/produtos.ts`):
-  - `GET /api/health` → `{ ok: true }`
-  - `GET /api/produtos` → lista de produtos
-  - `GET /api/produtos/:id` → produto por ID ou `404 { erro: 'Produto não encontrado' }`
-- **Planejado para integração**: autenticação JWT, persistência no Supabase (Postgres), CRUD admin e pedidos.
+A API está implementada em `backend/src/server.ts` com **Express 5 + TypeScript** e conectada diretamente ao PostgreSQL (**Neon**) via `pg` (`backend/src/db.ts`).
 
-## Contrato REST
+- **Execução local**: `app.listen(PORT)` (padrão `3000`) quando fora da Vercel e fora de testes (`!process.env.VERCEL && process.env.NODE_ENV !== 'test'`).
+- **Deploy na Vercel**: `export default app` roda como Serverless Function; `backend/src/db.ts` usa `attachDatabasePool(pool)` de `@vercel/functions/db-connections` quando `process.env.VERCEL` está ativo.
+- **Formato de erros**: respostas de erro retornam JSON com `{ "erro": "mensagem em PT-BR" }`.
+- **Tratamento global (`server.ts`)**:
+  - `400` — `{ "erro": "JSON inválido no corpo da requisição" }` para corpo JSON malformado.
+  - `500` — `{ "erro": "Erro interno no servidor" }` para falhas inesperadas (ex.: `JWT_SECRET` ausente ou erro de banco).
 
-### Autenticação
-- `POST /api/auth/cadastro` — body: `{ nome, email, senha }` → cria usuário e retorna token + dados do usuário.
-- `POST /api/auth/login` — body: `{ email, senha }` → valida credenciais e retorna `{ token, usuario }`.
-- Rotas protegidas exigem header `Authorization: Bearer <token>`.
-- Middlewares previstos: `autenticar` (usuário logado) e `somenteAdmin` (perfil administrador).
+## Contrato REST Implementado
 
-### Produtos
+### Saúde da API e do Banco
+- `GET /api/health` (público)
+  - `200`: `{ "ok": true }`
+- `GET /api/health/db` (público)
+  - Consulta `SELECT NOW() AS agora` no PostgreSQL (Neon).
+  - `200`: `{ "ok": true, "banco": "conectado", "agora": "2026-..." }`
+
+### Autenticação (`backend/src/routes/auth.routes.ts`)
+- Rotas protegidas exigem o header `Authorization: Bearer <token>`.
+- Token JWT assinado com `JWT_SECRET`, payload `{ id, isAdmin }` e validade de `1d`.
+- Middlewares em `backend/src/middlewares/auth.ts`:
+  - `autenticar`: valida o token JWT e grava `res.locals.usuario`. Retorna `401` se o header não começar com `Bearer ` ou se o token for inválido/expirado (`500` se `JWT_SECRET` não estiver configurado).
+  - `somenteAdmin`: usado após `autenticar`; exige `res.locals.usuario.isAdmin === true`, retornando `403` caso contrário.
+
+Formato do objeto `usuario` devolvido pela API (sem `senha_hash`):
+```json
+{
+  "id": 1,
+  "nome": "Maria Silva",
+  "email": "maria@exemplo.com",
+  "isAdmin": false
+}
+```
+
+- `POST /api/auth/cadastro` (público)
+  - Body: `{ "nome": "...", "email": "...", "senha": "..." }` (e-mail normalizado em minúsculas; toda conta nova é criada com `role = 'cliente'`).
+  - `201`: `{ "token": "<jwt>", "usuario": { ... } }`
+  - `400`: nome, e-mail ou senha ausentes/vazios.
+  - `409`: e-mail já cadastrado (checagem prévia e tratamento da constraint única `23505`).
+- `POST /api/auth/login` (público)
+  - Body: `{ "email": "...", "senha": "..." }`
+  - `200`: `{ "token": "<jwt>", "usuario": { ... } }`
+  - `400`: e-mail ou senha não informados.
+  - `401`: e-mail ou senha incorretos.
+
+### Produtos (`backend/src/routes/produtos.routes.ts`)
 Formato padrão de um produto:
 ```json
 {
@@ -27,28 +59,97 @@ Formato padrão de um produto:
   "estoque": 12
 }
 ```
-- `GET /api/produtos` — público
-- `GET /api/produtos/:id` — público
-- `POST /api/produtos` — admin (`autenticar` + `somenteAdmin`)
-- `PUT /api/produtos/:id` — admin (`autenticar` + `somenteAdmin`)
-- `DELETE /api/produtos/:id` — admin (`autenticar` + `somenteAdmin`)
+Validações em `POST` e `PUT`: `nome` texto não vazio, `preco` número finito `>= 0`, `estoque` inteiro entre `0` e `2147483647`, `imagemUrl` opcional (string; ausente/nulo grava `""`). Parâmetro `:id` deve ser inteiro positivo de 32 bits (`1..2147483647`).
 
-### Pedidos
-- `POST /api/pedidos` — autenticado. Body:
-  ```json
-  {
-    "itens": [{ "produtoId": 1, "quantidade": 2 }]
-  }
-  ```
-  Deve rodar em **transação**: validar estoque, calcular total usando preços do banco, gravar pedido (`status = 'FINALIZADO'`) + itens e debitar estoque.
-- `GET /api/pedidos/meus` — autenticado. Lista pedidos do usuário logado com seus itens, ordenados do mais novo para o mais antigo.
+- `GET /api/produtos` (público)
+  - `200`: lista de produtos ordenada por `id`.
+- `GET /api/produtos/:id` (público)
+  - `200`: produto encontrado.
+  - `400`: ID inválido (`{ "erro": "ID inválido" }`).
+  - `404`: `{ "erro": "Produto não encontrado" }`.
+- `POST /api/produtos` (`autenticar` + `somenteAdmin`)
+  - Body: `{ "nome": "...", "preco": 29.9, "estoque": 12, "imagemUrl": "https://..." }`
+  - `201`: produto criado.
+  - `400`: dados inválidos.
+  - `401` / `403`: não autenticado ou sem perfil admin.
+- `PUT /api/produtos/:id` (`autenticar` + `somenteAdmin`)
+  - Body: mesmo formato do `POST`.
+  - `200`: produto atualizado.
+  - `400`: ID ou dados inválidos.
+  - `401` / `403`: não autenticado ou sem perfil admin.
+  - `404`: produto não encontrado.
+- `DELETE /api/produtos/:id` (`autenticar` + `somenteAdmin`)
+  - `204`: excluído com sucesso (sem corpo).
+  - `400`: ID inválido.
+  - `401` / `403`: não autenticado ou sem perfil admin.
+  - `404`: produto não encontrado.
+  - `409`: produto vinculado a algum item de pedido (chave estrangeira `23503`; orienta zerar o estoque).
 
-## Banco de Dados (Supabase / PostgreSQL)
+### Pedidos (`backend/src/routes/pedidos.routes.ts`)
+- `POST /api/pedidos` (`autenticar`)
+  - Body:
+    ```json
+    {
+      "itens": [
+        { "produtoId": 1, "quantidade": 2 }
+      ]
+    }
+    ```
+  - Comportamento:
+    1. Valida o payload antes de abrir transação (lista não vazia, `produtoId` e `quantidade` inteiros positivos até `2147483647`), somando quantidades de itens com o mesmo `produtoId`.
+    2. Abre transação (`BEGIN`), bloqueia as linhas dos produtos com `SELECT ... WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE` para evitar venda concorrente acima do estoque.
+    3. Calcula o total em centavos a partir dos preços gravados no banco, insere o pedido (`status = 'FINALIZADO'`), grava `itens_pedido` com `preco_unitario` do momento, debita o estoque e confirma (`COMMIT`). Em qualquer erro, faz `ROLLBACK`.
+  - `201`: `{ "id": 1, "total": 59.8, "status": "FINALIZADO", "criadoEm": "2026-..." }`
+  - `400`: carrinho vazio, item com `produtoId`/`quantidade` inválidos ou soma excedendo limite inteiro.
+  - `401`: não autenticado.
+  - `404`: produto inexistente (`{ "erro": "Produto não encontrado", "produtoId": 99 }`).
+  - `409`: estoque insuficiente (`{ "erro": "Estoque insuficiente de ...", "produtoId": 1, "disponivel": 2 }`).
+- `GET /api/pedidos/meus` (`autenticar`)
+  - Retorna somente os pedidos do usuário logado, ordenados do mais novo para o mais antigo (`ORDER BY criado_em DESC, id DESC`), com itens agregados:
+    ```json
+    [
+      {
+        "id": 1,
+        "total": 59.8,
+        "status": "FINALIZADO",
+        "criadoEm": "2026-...",
+        "itens": [
+          {
+            "produtoId": 1,
+            "nome": "Samambaia",
+            "imagemUrl": "https://placehold.co/300x200?text=Samambaia",
+            "quantidade": 2,
+            "precoUnitario": 29.9
+          }
+        ]
+      }
+    ]
+    ```
+  - `200`: array de pedidos (ou `[]` se o usuário ainda não comprou).
+  - `401`: não autenticado.
 
-- Conexão via `DATABASE_URL` no `backend/.env` usando a URL do **Session Pooler** do Supabase.
-- Variáveis esperadas em `backend/.env` (ver `backend/.env.example`): `PORT`, `DATABASE_URL`, `JWT_SECRET`.
-- Entidades principais esperadas no `schema.sql`:
-  - `usuarios` (`id`, `nome`, `email` único, `senha_hash`, `role`/admin, `criado_em`)
-  - `produtos` (`id`, `nome`, `preco`, `imagem_url`, `estoque`)
-  - `pedidos` (`id`, `usuario_id`, `total`, `status`, `criado_em`)
-  - `itens_pedido` (`id`, `pedido_id`, `produto_id`, `quantidade`, `preco_unitario`)
+## Banco de Dados (Neon / PostgreSQL)
+
+- **Provedor**: **Neon** (PostgreSQL serverless com endpoint pooled).
+- **Variáveis de ambiente (`backend/.env`, modelo em `backend/.env.example`)**:
+  - `PORT` (padrão `3000`)
+  - `DATABASE_URL` — string de conexão PostgreSQL (no Neon pooled, usar `sslmode=verify-full`; em PostgreSQL local, `sslmode=disable`). O pool usa `enableChannelBinding: true`, `max: 5`, timeouts de `5000ms`.
+  - `JWT_SECRET` — segredo usado para assinar e verificar tokens JWT.
+- **Schema (`database/schema.sql`)** e **Seed (`database/seed.sql`)**:
+  - `usuarios`: `id`, `nome`, `email` (`UNIQUE`), `senha_hash`, `role` (`'cliente'` ou `'admin'`, padrão `'cliente'`), `criado_em`.
+  - `produtos`: `id`, `nome`, `preco` (`NUMERIC(10,2) >= 0`), `imagem_url`, `estoque` (`INTEGER >= 0`), `criado_em`.
+  - `pedidos`: `id`, `usuario_id` (`FK -> usuarios`, `ON DELETE RESTRICT`), `total` (`NUMERIC(10,2) >= 0`), `status` (padrão `'FINALIZADO'`), `criado_em`. Índice `idx_pedidos_usuario_id (usuario_id, criado_em DESC)`.
+  - `itens_pedido`: `id`, `pedido_id` (`FK -> pedidos`, `ON DELETE CASCADE`), `produto_id` (`FK -> produtos`, `ON DELETE RESTRICT`), `quantidade` (`> 0`), `preco_unitario` (`NUMERIC(10,2) >= 0`). Índice `idx_itens_pedido_pedido_id (pedido_id)`.
+- Mais detalhes e diagrama ER em `docs/banco-de-dados.md`.
+
+## Ambientes do Angular e Estratégia SSR/CSR
+
+### Ambientes (`frontend/src/app/core/config/api.ts`)
+- `API_URL` lê `environment.apiUrl`.
+- **Desenvolvimento (`npm start` / `ng serve`)**: o `frontend/angular.json` aplica `fileReplacements`, trocando `src/environments/environment.ts` por `src/environments/environment.development.ts` → `http://localhost:3000/api`.
+- **Produção (`npm run build` / `ng build`)**: usa `src/environments/environment.ts` → `https://plantbox-api.vercel.app/api` (API serverless publicada na Vercel).
+
+### Renderização SSR / CSR (`frontend/src/app/app.routes.server.ts`)
+- O build usa `@angular/ssr` com `outputMode: "server"` e `allowedHosts: ["localhost", "127.0.0.1", "*.vercel.app"]`.
+- **Pré-renderização (`RenderMode.Prerender`)**: apenas rotas estáticas (`/sobre`).
+- **Renderização no cliente (`RenderMode.Client` / CSR)**: rotas dinâmicas (`produtos/:id`), páginas com estoque ao vivo da API ou dependentes de sessão/`localStorage` (`carrinho`, `login`, `admin`, `pedidos` e o fallback `**`).
