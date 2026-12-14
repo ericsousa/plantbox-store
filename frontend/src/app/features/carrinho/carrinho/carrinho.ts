@@ -1,48 +1,62 @@
-import { CommonModule, CurrencyPipe, registerLocaleData } from '@angular/common';
-import { Component, inject, LOCALE_ID, NgModule} from '@angular/core';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import { Component, inject, LOCALE_ID } from '@angular/core';
 import { CarrinhoService } from '../services/carrinho.service';
 import { Router } from '@angular/router';
 
 import localePt from '@angular/common/locales/pt';
+
+registerLocaleData(localePt);
+registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-carrinho',
   imports: [CommonModule],
   templateUrl: './carrinho.html',
   styleUrl: './carrinho.css',
-  providers: [
-    {provide: LOCALE_ID, useValue: 'pt' }
-  ],
+  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
 })
 export class Carrinho {
   private carrinho = inject(CarrinhoService);
-  private router = inject(Router)
+  private router = inject(Router);
 
   produtos = this.carrinho.itens;
   total = this.carrinho.valorTotal;
   qtdProd = this.carrinho.qtdItens;
 
-  remover(id: number){
+  remover(id: number): void {
     this.carrinho.remover(id);
   }
-  atualizar(id: number, event: any){
-    const input = event.target as HTMLInputElement;
-    const qtd = Number(input.value)
 
-    if (!isNaN(qtd)){
-      this.carrinho.atualizarQtd(id, qtd);
+  atualizar(id: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const qtd = Number(input.value);
+
+    if (!Number.isInteger(qtd)) {
+      const atual = this.produtos().find((i) => i.produto.id === id);
+      if (atual) input.value = String(atual.quantidade);
+      return;
+    }
+
+    this.carrinho.atualizarQtd(id, qtd);
+
+    // Sincroniza o input caso a quantidade tenha sido limitada ao estoque disponível
+    const atualizado = this.produtos().find((i) => i.produto.id === id);
+    if (atualizado && String(atualizado.quantidade) !== input.value) {
+      input.value = String(atualizado.quantidade);
     }
   }
-  limpar(){
-    this.carrinho.limpar
-  }
-  checkout() {
-    alert(`Simulando checkout. Total: R$ ${this.total().toFixed(2)}`);
-    this.limpar();
-    this.router.navigate(['/produtos'])
+
+  limpar(): void {
+    this.carrinho.limpar();
   }
 
-  continuarComprando(){
+  checkout(): void {
+    alert(`Simulando checkout. Total: R$ ${this.total().toFixed(2)}`);
+    this.limpar();
+    this.router.navigate(['/produtos']);
+  }
+
+  continuarComprando(): void {
     this.router.navigate(['/produtos']);
   }
 }

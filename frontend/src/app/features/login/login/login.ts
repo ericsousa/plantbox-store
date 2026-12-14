@@ -21,8 +21,15 @@ export class Login {
 
   entrar(form: NgForm): void {
     if (form.invalid) return;
+    const email = this.dadosLogin.email.trim();
+    const senha = this.dadosLogin.senha;
+    if (!email || !senha) {
+      this.erroLogin.set('Informe e-mail e senha.');
+      return;
+    }
+
     this.erroLogin.set('');
-    this.auth.login(this.dadosLogin.email, this.dadosLogin.senha).subscribe({
+    this.auth.login(email, senha).subscribe({
       next: () => this.router.navigate(['/produtos']),
       error: (e) => this.erroLogin.set(e.error?.erro ?? 'Não foi possível entrar.'),
     });
@@ -30,9 +37,16 @@ export class Login {
 
   cadastrar(form: NgForm): void {
     if (form.invalid) return;
+    const nome = this.dadosCadastro.nome.trim();
+    const email = this.dadosCadastro.email.trim();
+    const senha = this.dadosCadastro.senha;
+    if (!nome || !email || !senha.trim()) {
+      this.erroCadastro.set('Preencha nome, e-mail e senha.');
+      return;
+    }
+
     this.erroCadastro.set('');
-    const d = this.dadosCadastro;
-    this.auth.cadastrar(d.nome, d.email, d.senha).subscribe({
+    this.auth.cadastrar(nome, email, senha).subscribe({
       next: () => this.router.navigate(['/produtos']),
       error: (e) => this.erroCadastro.set(e.error?.erro ?? 'Não foi possível cadastrar.'),
     });
