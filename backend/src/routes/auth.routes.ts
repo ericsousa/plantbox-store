@@ -28,49 +28,62 @@ authRouter.post('/cadastro', async (req, res) => {
     // "?? {}" evita erro se a requisição chegar sem corpo
     const { nome, email, senha } = req.body ?? {};
 
-    if (!nome || !email || !senha) {
+    const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
+    const emailNormalizado = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const senhaTexto = typeof senha === 'string' ? senha : '';
+
+    if (!nomeLimpo || !emailNormalizado || !senhaTexto.trim()) {
         res.status(400).json({ erro: 'Preencha nome, e-mail e senha' });
         return;
     }
 
-    // Padroniza o e-mail para "Ana@Email.com " e "ana@email.com" serem a mesma conta
-    const emailNormalizado = String(email).trim().toLowerCase();
-
     // Não permite duas contas com o mesmo e-mail (409 = conflito)
     const existente = await pool.query('select id from usuarios where email = $1', [emailNormalizado]);
     if (existente.rowCount) {
-        res.status(409).json ({ erro: 'Este e-mail já está cadastrado' });
+        res.status(409).json({ erro: 'Este e-mail já está cadastrado' });
         return;
     }
 
-    const senhaHash = await bcrypt.hash(senha, 10); // Guarda só o hash, nunca a senha
+    const senhaHash = await bcrypt.hash(senhaTexto, 10); // Guarda só o hash, nunca a senha
 
     // Todo usuário novo é criado como "cliente" (valor padrão da coluna role)
-    const { rows } = await pool.query(
-        'insert into usuarios (nome, email, senha_hash) values ($1, $2, $3) returning *',
-        [nome, emailNormalizado, senhaHash],
-    );
+    try {
+        const { rows } = await pool.query(
+            'insert into usuarios (nome, email, senha_hash) values ($1, $2, $3) returning *',
+            [nomeLimpo, emailNormalizado, senhaHash],
+        );
 
-    res.status(201).json({ token: gerarToken(rows[0]), usuario: paraJson(rows[0]) });
+        res.status(201).json({ token: gerarToken(rows[0]), usuario: paraJson(rows[0]) });
+    } catch (erro: any) {
+        // Trata condição de corrida caso dois cadastros com o mesmo e-mail cheguem juntos
+        if (erro?.code === '23505') {
+            res.status(409).json({ erro: 'Este e-mail já está cadastrado' });
+            return;
+        }
+        throw erro;
+    }
 });
 
 // POST /api/auth/login -> confere e-mail e senha e devolve o token
 authRouter.post('/login', async (req, res) => {
     const { email, senha } = req.body ?? {};
 
-    if (!email || !senha) {
+    const emailNormalizado = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const senhaTexto = typeof senha === 'string' ? senha : '';
+
+    if (!emailNormalizado || !senhaTexto) {
         res.status(400).json({ erro: 'Informe e-mail e senha' });
         return;
     }
 
     const { rows } = await pool.query('select * from usuarios where email = $1', [
-        String(email).trim().toLocaleLowerCase(),
+        emailNormalizado,
     ]);
     const usuario = rows[0];
 
     // bcrypt.compare gera o hash da senha digitada e compara com o hash salvo no banco
     // Mesma mensagem para e-mail ou senha errados: não revela qual dos dois falhou
-    if(!usuario || !(await bcrypt.compare(senha, usuario.senha_hash))) {
+    if (!usuario || !(await bcrypt.compare(senhaTexto, usuario.senha_hash))) {
         res.status(401).json({ erro: 'E-mail ou senha incorretos' });
         return;
     }

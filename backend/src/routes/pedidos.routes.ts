@@ -26,14 +26,21 @@ pedidosRouter.post('/', autenticar, async (req, res) =>{
         return;
     }
 
-    //Junta itens repetidos : produtoId -> quantidade
+    // Junta itens repetidos: produtoId -> quantidade
     const qtdPorProduto = new Map<number, number>();
-    for(const item of itens){
-        const produtoId = Number(item?.produtoId);
-        const quantidade = Number(item?.quantidade);
-        if(!Number.isInteger(produtoId) || !Number.isInteger(quantidade) ||
-         quantidade <= 0){
-            res.status(400).json({erro: 'Item inválido: produtoId e quantidade devem ser inteiros e quantidade > 0'})
+    for (const item of itens) {
+        const produtoId = typeof item?.produtoId === 'boolean' ? NaN : Number(item?.produtoId);
+        const quantidade = typeof item?.quantidade === 'boolean' ? NaN : Number(item?.quantidade);
+        if (
+            !Number.isInteger(produtoId) ||
+            produtoId <= 0 ||
+            !Number.isInteger(quantidade) ||
+            quantidade <= 0
+        ) {
+            res.status(400).json({
+                erro: 'Item inválido: produtoId e quantidade devem ser inteiros positivos',
+            });
+            return;
         }
         qtdPorProduto.set(produtoId, (qtdPorProduto.get(produtoId) ?? 0) + quantidade); // soma a quantidade se já tiver
     }
@@ -55,7 +62,7 @@ pedidosRouter.post('/', autenticar, async (req, res) =>{
             const encontrados = produtos.map((p) => p.id);
             const faltando = ids.find((id) => !encontrados.includes(id)); // pega o primeiro que não veio
             await client.query('ROLLBACK'); // desfaz a transação
-            res.status(404).json({ erro: 'Produto não encontrado: ', produtoId: faltando});
+            res.status(404).json({ erro: 'Produto não encontrado', produtoId: faltando });
             return;
         }
 
@@ -92,8 +99,8 @@ pedidosRouter.post('/', autenticar, async (req, res) =>{
         await client.query('COMMIT');
         res.status(201).json({ id: pedido.id, total, status: pedido.status, criadoEm: pedido.criado_em });
 
-    } catch (erro){
-        await client.query('ROLLBACK') // qualquer erro volta tudo atrás
+    } catch (erro) {
+        await client.query('ROLLBACK').catch(() => {}); // qualquer erro volta tudo atrás
         throw erro; // cai no catch do express e retorna 500
     } finally {
         client.release(); // devolve a conexão para o pool SEMPRE, inclusive depois do return;
@@ -106,7 +113,7 @@ const SQL_MEUS_PEDIDOS = `
     SELECT p.id, p.total::float AS total, p.status, p.criado_em AS "criadoEm",
            json_agg(json_build_object(
                'produtoId', i.produto_id, 'nome', pr.nome, 'imagemUrl', pr.imagem_url,
-               'quantidade', i.quantidade, 'precoUnitario', i.preco_unitario
+               'quantidade', i.quantidade, 'precoUnitario', i.preco_unitario::float
            ) ORDER BY i.id) AS itens
     FROM pedidos p
     JOIN itens_pedido i ON i.pedido_id = p.id
