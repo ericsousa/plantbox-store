@@ -1,33 +1,28 @@
-import { Component, inject, input, output, signal, LOCALE_ID, NgModule  } from '@angular/core';
-import { Produto } from '../../../model/produto';
-import { QuantidadeControle } from "../../../shared/quantidade-controle/quantidade-controle";
+import { Component, inject, input, LOCALE_ID, output, signal } from '@angular/core';
 import { CurrencyPipe, registerLocaleData } from '@angular/common';
-import { DescontoPipe } from '../../../shared/pipes/desconto-pipe';
+import localePt from '@angular/common/locales/pt';
+import { Produto } from '../../../model/produto';
 import { Truncar } from '../../../shared/pipes/truncar-pipe';
 import { CarrinhoService } from '../../carrinho/services/carrinho.service';
-import { Carrinho } from '../../carrinho/carrinho/carrinho';
-import localePt from '@angular/common/locales/pt';
 
 registerLocaleData(localePt);
+registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-card-produto',
-  imports: [QuantidadeControle, CurrencyPipe, DescontoPipe, Truncar],
+  imports: [CurrencyPipe, Truncar],
   templateUrl: './card-produto.html',
   styleUrl: './card-produto.css',
-  providers: [
-    {provide: LOCALE_ID, useValue: 'pt' }
-  ],
+  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
 })
 export class CardProduto {
-  carrinhoService = inject(CarrinhoService)
-  produto = input.required<Produto>()
+  carrinhoService = inject(CarrinhoService);
+  produto = input.required<Produto>();
   quantidade = signal<number>(1);
-  add = output<{id: number, qtd: number}>()
+  add = output<{ id: number; qtd: number }>();
   view = output<number>();
 
-  onAdd(){
-    this.carrinhoService.adicionar(this.produto(), this.quantidade())
+  onAdd(): void {
+    this.carrinhoService.adicionar(this.produto(), this.quantidade());
   }
-
 }

@@ -1,90 +1,120 @@
-import { computed, inject, Injectable, signal } from "@angular/core";
-import { HttpClient } from "@angular/common/http";
-import { Router } from "@angular/router";
-import { Observable, tap } from "rxjs";
+import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { Observable, tap } from 'rxjs';
 import { API_URL } from '../../config/api';
 
-export interface Usuario{
-    id: number;
-    nome: string;
-    email: string;
-    isAdmin: boolean;
+export interface Usuario {
+  id: number;
+  nome: string;
+  email: string;
+  isAdmin: boolean;
 }
 
 interface RespostaAuth {
-    token: string;
-    usuario: Usuario;
+  token: string;
+  usuario: Usuario;
 }
 
 const CHAVE_TOKEN = 'plantbox_token';
 const CHAVE_USUARIO = 'plantbox_usuario';
 
+function usuarioValido(valor: unknown): valor is Usuario {
+  if (!valor || typeof valor !== 'object') return false;
+  const u = valor as Partial<Usuario>;
+  return (
+    typeof u.id === 'number' &&
+    Number.isInteger(u.id) &&
+    u.id > 0 &&
+    typeof u.nome === 'string' &&
+    typeof u.email === 'string' &&
+    typeof u.isAdmin === 'boolean'
+  );
+}
+
 @Injectable({
-    providedIn: 'root',
+  providedIn: 'root',
 })
 export class AuthService {
-    private http = inject(HttpClient);
-    private router = inject(Router);
-    private apiUrl = `${API_URL}/auth`;
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private apiUrl = `${API_URL}/auth`;
 
-    private _token = signal<string | null>(this._lerToken());
-    private _usuario = signal<Usuario | null>(this._lerUsuario());
+  private readonly sessaoInicial = this._lerSessaoInicial();
+  private _token = signal<string | null>(this.sessaoInicial.token);
+  private _usuario = signal<Usuario | null>(this.sessaoInicial.usuario);
 
-    token = this._token.asReadonly();
-    usuario = this._usuario.asReadonly();
-    logado = computed(() => this._token() !== null);
-    ehAdmin = computed(() => this._usuario()?.isAdmin === true);
+  token = this._token.asReadonly();
+  usuario = this._usuario.asReadonly();
+  logado = computed(() => this._token() !== null);
+  ehAdmin = computed(() => this._usuario()?.isAdmin === true);
 
-    login(email: string, senha: string): Observable<RespostaAuth> {
-        return this.http
-        .post<RespostaAuth>(`${this.apiUrl}/login`, {email, senha})
-        .pipe(tap((resp)=> this._salvarSessao(resp)));
+  login(email: string, senha: string): Observable<RespostaAuth> {
+    return this.http
+      .post<RespostaAuth>(`${this.apiUrl}/login`, { email, senha })
+      .pipe(tap((resp) => this._salvarSessao(resp)));
+  }
+
+  cadastrar(nome: string, email: string, senha: string): Observable<RespostaAuth> {
+    return this.http
+      .post<RespostaAuth>(`${this.apiUrl}/cadastro`, { nome, email, senha })
+      .pipe(tap((resp) => this._salvarSessao(resp)));
+  }
+
+  sair(): void {
+    this._token.set(null);
+    this._usuario.set(null);
+    this._limparArmazenamento();
+    this.router.navigate(['/login']);
+  }
+
+  private _salvarSessao(resp: RespostaAuth): void {
+    this._token.set(resp.token);
+    this._usuario.set(resp.usuario);
+    if (!this.isBrowser) return;
+
+    try {
+      localStorage.setItem(CHAVE_TOKEN, resp.token);
+      localStorage.setItem(CHAVE_USUARIO, JSON.stringify(resp.usuario));
+    } catch {
+      // Ignora falhas de armazenamento local
     }
+  }
 
-    cadastrar(nome: string, email: string, senha: string): Observable<RespostaAuth>{
-        return this.http
-        .post<RespostaAuth>(`${this.apiUrl}/cadastro`, {nome, email, senha})
-        .pipe(tap((resp)=> this._salvarSessao(resp)));
+  private _lerSessaoInicial(): { token: string | null; usuario: Usuario | null } {
+    if (!this.isBrowser) return { token: null, usuario: null };
+
+    try {
+      const token = localStorage.getItem(CHAVE_TOKEN);
+      const textoUsuario = localStorage.getItem(CHAVE_USUARIO);
+      if (!token || !textoUsuario) {
+        if (token || textoUsuario) this._limparArmazenamento();
+        return { token: null, usuario: null };
+      }
+
+      const usuario = JSON.parse(textoUsuario);
+      // Descarta sessões antigas ou corrompidas (ex.: objeto sem isAdmin booleano)
+      if (!usuarioValido(usuario)) {
+        this._limparArmazenamento();
+        return { token: null, usuario: null };
+      }
+
+      return { token, usuario };
+    } catch {
+      this._limparArmazenamento();
+      return { token: null, usuario: null };
     }
+  }
 
-    sair(): void{
-        this._token.set(null);
-        this._usuario.set(null);
-        try{
-            localStorage.removeItem(CHAVE_TOKEN);
-            localStorage.removeItem(CHAVE_USUARIO);
-        }catch (e){
-
-        }
-        this.router.navigate(['/login']);
+  private _limparArmazenamento(): void {
+    if (!this.isBrowser) return;
+    try {
+      localStorage.removeItem(CHAVE_TOKEN);
+      localStorage.removeItem(CHAVE_USUARIO);
+    } catch {
+      // Ignora falhas de armazenamento local
     }
-
-
-    private _salvarSessao(resp: RespostaAuth):void {
-        this._token.set(resp.token);
-        this._usuario.set(resp.usuario);
-        try{
-            localStorage.setItem(CHAVE_TOKEN, resp.token);
-            localStorage.setItem(CHAVE_USUARIO, JSON.stringify(resp.usuario));
-        }catch (e){
-
-        }
-    }
-
-    private _lerToken(): string | null {
-        try{
-            return localStorage.getItem(CHAVE_TOKEN);
-        }catch (e){
-            return null;
-        }
-    }
-
-    private _lerUsuario(): Usuario | null {
-        try{
-            const texto = localStorage.getItem(CHAVE_USUARIO);
-            return texto ? (JSON.parse(texto) as Usuario): null;
-        }catch (e){
-            return null;
-        }
-    }
+  }
 }

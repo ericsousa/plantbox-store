@@ -2,7 +2,7 @@
     <img class="thumb" [src]="this.produto().imageUrl"/>
     <div class = "conteudo">
         <header class='cabeçalho'>
-            <h3 classs ="titulo">{{this.produto().nome | truncar:25:true:'...' }}</h3>
+            <h3 class="titulo">{{this.produto().nome | truncar:25:true:'...' }}</h3>
             
 
             @switch (produto().estado){

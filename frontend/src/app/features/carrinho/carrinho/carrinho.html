@@ -14,7 +14,15 @@
                         <p class="preco">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}</p>
                         <div class="qtd">
                             <label>Qtd</label>
-                            <input type="number" min="1" [value]="item.quantidade" {input}="atualizar(item.produto.id, $event)"/>
+                            <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                [max]="item.produto.estoque"
+                                [value]="item.quantidade"
+                                (input)="atualizar(item.produto.id, $event)"
+                                (blur)="restaurarInputSeVazio(item.produto.id, $event)"
+                            />
                         </div>
                         <div class="acoes">
                             <button class="btn ghost" (click)="remover(item.produto.id)">Remover</button>

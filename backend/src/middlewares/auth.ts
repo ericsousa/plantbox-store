@@ -20,11 +20,17 @@ export function autenticar(req: Request, res: Response, next: NextFunction){
         return;
     }
 
+    if (!process.env.JWT_SECRET) {
+        console.error('[AUTH] JWT_SECRET não está definido.');
+        res.status(500).json({ erro: 'Erro interno no servidor' });
+        return;
+    }
+
     try {
         const token = header.slice(7); // Tira o "Bearer " do começo
 
         // verify confere a assinatura e a validade; token falso ou vencido cai no catch
-        const usuario = jwt.verify(token, process.env.JWT_SECRET!) as UsuarioToken;
+        const usuario = jwt.verify(token, process.env.JWT_SECRET) as UsuarioToken;
         res.locals.usuario = usuario; // Guarda quem é o usuário para a rota usar
         next(); // Segue para a rota
     } catch {
