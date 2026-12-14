@@ -6,7 +6,8 @@ import { Sobre } from './features/sobre/sobre';
 import { Carrinho } from './features/carrinho/carrinho/carrinho';
 import { Login } from './features/login/login/login';
 import { Admin } from './features/admin/admin';
-import { adminGuard } from './core/guards/auth.guard';
+import { Pedidos } from './features/pedidos/pedidos';
+import { adminGuard, autenticadoGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
     {path: '', component: Home},   
@@ -17,6 +18,7 @@ export const routes: Routes = [
     {path: 'carrinho', component: Carrinho}, 
     {path: 'login', component: Login},
     {path: 'admin', component: Admin, canActivate: [adminGuard]},
+    {path: 'pedidos', component: Pedidos, canActivate: [autenticadoGuard]},
     {path: '**', redirectTo: ''}    
     
  
