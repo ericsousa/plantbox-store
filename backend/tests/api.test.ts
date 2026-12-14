@@ -79,7 +79,7 @@ test('GET/PUT/DELETE /api/produtos/:id rejeitam ID inválido com 400 e mantêm 4
     return { rows: [], rowCount: 0 } as any;
   });
 
-  for (const idInvalido of ['abc', '0', '-3', '1.5']) {
+  for (const idInvalido of ['abc', '0', '-3', '1.5', '999999999999']) {
     const getResp = await fetch(`${baseUrl}/api/produtos/${idInvalido}`);
     assert.equal(getResp.status, 400);
 

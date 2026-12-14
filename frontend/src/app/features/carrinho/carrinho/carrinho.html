@@ -21,6 +21,7 @@
                                 [max]="item.produto.estoque"
                                 [value]="item.quantidade"
                                 (input)="atualizar(item.produto.id, $event)"
+                                (blur)="restaurarInputSeVazio(item.produto.id, $event)"
                             />
                         </div>
                         <div class="acoes">

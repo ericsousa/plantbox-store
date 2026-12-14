@@ -66,6 +66,14 @@ describe('Carrinho', () => {
     expect(carrinhoService.qtdItens()).toBe(2);
     expect(carrinhoService.valorTotal()).toBe(80);
 
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(carrinhoService.qtdItens()).toBe(2);
+
+    input.dispatchEvent(new Event('blur'));
+    expect(input.value).toBe('2');
+
     component.limpar();
     fixture.detectChanges();
 

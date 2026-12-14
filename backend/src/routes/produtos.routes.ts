@@ -11,18 +11,22 @@ export const produtosRouter = Router();
 // preco::float -> o PostgreSQL devolve numeric como texto; aqui vira número
 const CAMPOS = 'id, nome, preco::float as preco, imagem_url as "imagemUrl", estoque';
 
-// Converte o parâmetro :id para inteiro positivo; devolve null se for inválido (ex.: "abc", "0", "-1")
+const MAX_INT4 = 2_147_483_647;
+
+// Converte o parâmetro :id para inteiro positivo (32-bit); devolve null se for inválido (ex.: "abc", "0", "-1")
 function lerIdPositivo(valor: unknown): number | null {
     if (typeof valor !== 'string' || !/^\d+$/.test(valor)) return null;
     const id = Number(valor);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
+    return Number.isSafeInteger(id) && id > 0 && id <= MAX_INT4 ? id : null;
 }
 
 // Confere os dados enviados pelo admin. Devolve a mensagem de erro, ou null se estiver tudo certo
 function validar(body: any): string | null {
     if (typeof body?.nome !== 'string' || !body.nome.trim()) return 'Informe o nome';
     if (typeof body.preco !== 'number' || !Number.isFinite(body.preco) || body.preco < 0) return 'Preço inválido';
-    if (typeof body.estoque !== 'number' || !Number.isInteger(body.estoque) || body.estoque < 0) return 'Estoque inválido';
+    if (typeof body.estoque !== 'number' || !Number.isInteger(body.estoque) || body.estoque < 0 || body.estoque > MAX_INT4) {
+        return 'Estoque inválido';
+    }
     if (body.imagemUrl !== undefined && body.imagemUrl !== null && typeof body.imagemUrl !== 'string') {
         return 'URL da imagem inválida';
     }

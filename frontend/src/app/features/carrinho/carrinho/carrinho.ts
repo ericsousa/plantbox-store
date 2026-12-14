@@ -29,6 +29,9 @@ export class Carrinho {
 
   atualizar(id: number, event: Event): void {
     const input = event.target as HTMLInputElement;
+    // Enquanto o usuário apaga o campo para digitar outra quantidade, não remove o item
+    if (input.value.trim() === '') return;
+
     const qtd = Number(input.value);
 
     if (!Number.isInteger(qtd)) {
@@ -44,6 +47,14 @@ export class Carrinho {
     if (atualizado && String(atualizado.quantidade) !== input.value) {
       input.value = String(atualizado.quantidade);
     }
+  }
+
+  restaurarInputSeVazio(id: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.value.trim() !== '') return;
+
+    const atual = this.produtos().find((i) => i.produto.id === id);
+    if (atual) input.value = String(atual.quantidade);
   }
 
   limpar(): void {

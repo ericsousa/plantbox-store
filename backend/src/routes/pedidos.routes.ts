@@ -27,6 +27,7 @@ pedidosRouter.post('/', autenticar, async (req, res) =>{
     }
 
     // Junta itens repetidos: produtoId -> quantidade
+    const MAX_INT4 = 2_147_483_647;
     const qtdPorProduto = new Map<number, number>();
     for (const item of itens) {
         const produtoId = typeof item?.produtoId === 'boolean' ? NaN : Number(item?.produtoId);
@@ -34,15 +35,24 @@ pedidosRouter.post('/', autenticar, async (req, res) =>{
         if (
             !Number.isInteger(produtoId) ||
             produtoId <= 0 ||
+            produtoId > MAX_INT4 ||
             !Number.isInteger(quantidade) ||
-            quantidade <= 0
+            quantidade <= 0 ||
+            quantidade > MAX_INT4
         ) {
             res.status(400).json({
                 erro: 'Item inválido: produtoId e quantidade devem ser inteiros positivos',
             });
             return;
         }
-        qtdPorProduto.set(produtoId, (qtdPorProduto.get(produtoId) ?? 0) + quantidade); // soma a quantidade se já tiver
+        const totalItem = (qtdPorProduto.get(produtoId) ?? 0) + quantidade;
+        if (totalItem > MAX_INT4) {
+            res.status(400).json({
+                erro: 'Quantidade total do item excede o limite permitido',
+            });
+            return;
+        }
+        qtdPorProduto.set(produtoId, totalItem); // soma a quantidade se já tiver
     }
     const ids = [...qtdPorProduto.keys()]; // array de ids de produtos sem repetição
 
