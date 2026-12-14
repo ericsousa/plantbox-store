@@ -23,15 +23,17 @@ export class ProdutoMapper{
         estoque: json.estoque
         }
     }
-    static toJson(produto: Produto): any{
-        return{
-            id: produto.id,
-            title: produto.nome,
-            price: produto.preco,
-            description: produto.descricao,
-            image: produto.imageUrl,
-            category: 'general', 
-            estoque: produto.estoque
-        }
+    static toJson(produto: Produto): {
+        nome: string;
+        preco: number;
+        imagemUrl: string;
+        estoque: number;
+    } {
+        return {
+            nome: produto.nome.trim(),
+            preco: produto.preco,
+            imagemUrl: produto.imageUrl ?? '',
+            estoque: produto.estoque,
+        };
     }
 }

@@ -1,6 +1,10 @@
-<section class="detalhe"> 
+<section class="detalhe">
     @if(carregando()){
         <p>Carregando...</p>
+    }
+    @else if(erro()){
+        <p>{{ erro() }}</p>
+        <button class="btn ghost" (click)="voltar()">Voltar</button>
     }
     @else{
         @if(!produto()){
@@ -8,25 +12,23 @@
             <button class="btn ghost" (click)="voltar()">Voltar</button>
         }
         @else {
-            <article class ="detalhe card">
-                <img class="thumb" [src]="produto()!.imageUrl"/>
+            <article class="detalhe card">
+                <img class="thumb" [src]="produto()!.imageUrl" [alt]="produto()!.nome"/>
                 <div class="infos">
                     <h2>{{produto()?.nome}}</h2>
-                    <p class="descricao"{{produto()!.descricao}}></p>
+                    <p class="descricao">{{produto()!.descricao}}</p>
                     @if(produto()!.promo){
-                        {{ produto()!.preco | desconto:10 | currency:'BRL':'symbol':'1.2-2'}}
+                        {{ produto()!.preco | desconto:10 | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                     }
                     @else{
-                        {{ produto()!.preco | currency:'BRL':'symbol':'1.2-2'}}
+                        {{ produto()!.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
                     }
 
                     <div class="acoes">
                         <button class="btn ghost" (click)="voltar()">Voltar</button>
-                        <!--Aqui vai ter um botão comprar em breve-->
                     </div>
                 </div>
             </article>
         }
-
     }
 </section>

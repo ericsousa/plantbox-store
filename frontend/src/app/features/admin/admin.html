@@ -1,0 +1,199 @@
+<section class="admin-page">
+  <header class="admin-header">
+    <h2>Painel Administrativo</h2>
+    <p class="sub">Gerencie os produtos cadastrados na PlantBox</p>
+  </header>
+
+  @if (mensagemSucesso()) {
+    <p class="alerta sucesso" role="status">{{ mensagemSucesso() }}</p>
+  }
+
+  @if (erroAcao()) {
+    <p class="alerta erro" role="alert">{{ erroAcao() }}</p>
+  }
+
+  <div class="admin-layout">
+    <!-- Formulário único para cadastrar e editar -->
+    <section class="card form-card">
+      <h3>
+        @if (editandoId() === null) {
+          Novo Produto
+        } @else {
+          Editar Produto #{{ editandoId() }}
+        }
+      </h3>
+
+      <form (ngSubmit)="salvar()" novalidate>
+        <label for="admin-nome">Nome</label>
+        <input
+          id="admin-nome"
+          name="nome"
+          type="text"
+          [(ngModel)]="form.nome"
+          placeholder="Ex.: Samambaia Americana"
+          required
+        />
+
+        <label for="admin-preco">Preço (R$)</label>
+        <input
+          id="admin-preco"
+          name="preco"
+          type="number"
+          step="0.01"
+          min="0"
+          [(ngModel)]="form.preco"
+          placeholder="Ex.: 29.90"
+          required
+        />
+
+        <label for="admin-estoque">Estoque</label>
+        <input
+          id="admin-estoque"
+          name="estoque"
+          type="number"
+          step="1"
+          min="0"
+          [(ngModel)]="form.estoque"
+          placeholder="Ex.: 10"
+          required
+        />
+
+        <label for="admin-imagem">URL da imagem</label>
+        <input
+          id="admin-imagem"
+          name="imagemUrl"
+          type="url"
+          [(ngModel)]="form.imagemUrl"
+          placeholder="https://..."
+        />
+
+        @if (erroFormulario()) {
+          <p class="erro-campo" role="alert">{{ erroFormulario() }}</p>
+        }
+
+        <div class="acoes-form">
+          <button type="submit" class="btn-primario" [disabled]="salvando()">
+            @if (salvando()) {
+              Salvando...
+            } @else if (editandoId() === null) {
+              Cadastrar
+            } @else {
+              Salvar alterações
+            }
+          </button>
+
+          @if (editandoId() !== null) {
+            <button
+              type="button"
+              class="btn-secundario"
+              [disabled]="salvando()"
+              (click)="cancelarEdicao()"
+            >
+              Cancelar
+            </button>
+          }
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabela de produtos -->
+    <section class="card lista-card">
+      <div class="lista-topo">
+        <h3>Produtos cadastrados</h3>
+        <button
+          type="button"
+          class="btn-secundario"
+          [disabled]="carregando()"
+          (click)="carregarProdutos()"
+        >
+          Atualizar
+        </button>
+      </div>
+
+      @if (carregando()) {
+        <p class="estado">Carregando produtos...</p>
+      } @else if (erroLista()) {
+        <div class="estado-erro" role="alert">
+          <p>{{ erroLista() }}</p>
+          <button type="button" class="btn-secundario" (click)="carregarProdutos()">
+            Tentar novamente
+          </button>
+        </div>
+      } @else if (produtos().length === 0) {
+        <p class="estado">Nenhum produto cadastrado.</p>
+      } @else {
+        <div class="tabela-wrapper">
+          <table class="tabela-produtos">
+            <thead>
+              <tr>
+                <th>Imagem</th>
+                <th>Nome</th>
+                <th>Preço</th>
+                <th>Estoque</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (produto of produtos(); track produto.id) {
+                <tr [class.editando]="editandoId() === produto.id">
+                  <td>
+                    @if (produto.imagemUrl) {
+                      <img
+                        class="thumb"
+                        [src]="produto.imagemUrl"
+                        [alt]="produto.nome"
+                      />
+                    } @else {
+                      <span class="sem-imagem">Sem imagem</span>
+                    }
+                  </td>
+                  <td>{{ produto.nome }}</td>
+                  <td>{{ produto.preco | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}</td>
+                  <td>{{ produto.estoque }}</td>
+                  <td class="celula-acoes">
+                    @if (confirmandoExclusaoId() === produto.id) {
+                      <span class="texto-confirmar">Excluir?</span>
+                      <button
+                        type="button"
+                        class="btn-perigo"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="confirmarExclusao(produto)"
+                      >
+                        {{ excluindoId() === produto.id ? 'Excluindo...' : 'Confirmar' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-secundario"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="cancelarExclusao()"
+                      >
+                        Cancelar
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn-secundario"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="iniciarEdicao(produto)"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-perigo"
+                        [disabled]="excluindoId() !== null"
+                        (click)="pedirConfirmacaoExclusao(produto.id)"
+                      >
+                        Excluir
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</section>

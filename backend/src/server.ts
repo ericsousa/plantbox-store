@@ -6,6 +6,7 @@ import cors from 'cors';
 import { pool } from './db';
 import { authRouter } from './routes/auth.routes';
 import { produtosRouter } from './routes/produtos.routes';
+import { pedidosRouter } from './routes/pedidos.routes'; 
 
 const app = express();
 
@@ -26,9 +27,21 @@ app.get('/api/health/db', async (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/produtos', produtosRouter);
+app.use('/api/pedidos', pedidosRouter); 
 
-// Erros não tratados nas rotas caem aqui (ex.: banco fora do ar)
+// Erros não tratados nas rotas caem aqui (ex.: JSON malformado ou banco fora do ar)
 app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    // Corpo JSON inválido enviado pelo cliente (capturado pelo express.json())
+    if (
+        erro instanceof SyntaxError &&
+        'status' in erro &&
+        (erro as { status?: number; type?: string }).status === 400 &&
+        (erro as { type?: string }).type === 'entity.parse.failed'
+    ) {
+        res.status(400).json({ erro: 'JSON inválido no corpo da requisição' });
+        return;
+    }
+
     const codigo = erro instanceof Error && 'code' in erro ? erro.code : undefined;
     console.error('[API] Falha ao processar requisição.', codigo ?? 'sem código');
     res.status(500).json({ erro: 'Erro interno no servidor' });
@@ -37,8 +50,8 @@ app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
 // Exporta o app do Express para rodar como Serverless Function na Vercel
 export default app;
 
-// Só abre a porta HTTP quando estiver rodando fora da Vercel (ex.: npm run dev local)
-if (!process.env.VERCEL) {
+// Só abre a porta HTTP quando estiver rodando fora da Vercel e fora de testes
+if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
     const PORT = Number(process.env.PORT) || 3000;
 
     app.listen(PORT, () => {

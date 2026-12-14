@@ -8,25 +8,33 @@ Loja virtual de plantas (**PlantBox**) desenvolvida em grupo de 5 pessoas para a
 - **Freeze de código**: 15/12/2026 à noite
 - **Apresentação**: 17/12/2026
 
+## Arquitetura e Hospedagem
+
+- **Banco de dados**: **Neon** (PostgreSQL serverless com connection pooling), estruturado por `database/schema.sql` e populado por `database/seed.sql`.
+- **Backend (`backend/`)**: API REST em Node.js + Express 5 + TypeScript publicada como Serverless Function na **Vercel** (`https://plantbox-api.vercel.app/api`).
+- **Frontend (`frontend/`)**: Aplicação Angular 21 publicada na **Vercel** em um projeto separado, consumindo a API via `API_URL` (`frontend/src/app/core/config/api.ts`).
+
 ## As 5 Telas do Protótipo
 
-1. **Login / Cadastro (`/login`)** — Entrar (e-mail, senha) e Criar conta (nome, e-mail, senha) lado a lado. Ao autenticar, redireciona para `/produtos`.
-2. **Produtos (`/produtos`)** — Catálogo em cards mostrando imagem (URL), nome, preço em `R$`, estoque e botão *Adicionar ao carrinho*.
-3. **Carrinho (`/carrinho`)** — Tabela com produto, preço, controle de quantidade (limite = estoque), subtotal, remover e resumo com botão *Finalizar pedido*.
-4. **Meus Pedidos (`/pedidos`)** — Histórico de pedidos do usuário logado (mais novo primeiro), itens, total e status `FINALIZADO`.
-5. **Admin (`/admin`)** — Gerenciamento de produtos (visível apenas para administrador): tabela com nome, preço, estoque, ações *Editar*/*Excluir* e formulário de criar/editar (nome, preço `R$`, URL da imagem, estoque).
+1. **Login / Cadastro (`/login`)** — Entrar (e-mail, senha) e Criar conta (nome, e-mail, senha) lado a lado. Ao autenticar, salva o token JWT e redireciona para `/produtos`.
+2. **Produtos (`/produtos`)** — Catálogo em cards mostrando imagem (URL), nome, preço em `R$`, estoque disponível e botão *Adicionar ao carrinho* (além da visualização individual em `/produtos/:id`).
+3. **Carrinho (`/carrinho`)** — Tabela com produto, preço, controle de quantidade (limite = estoque), subtotal, remover e resumo com botão *Finalizar pedido* integrado ao `POST /api/pedidos`.
+4. **Meus Pedidos (`/pedidos`)** — Histórico de pedidos do usuário logado (`GET /api/pedidos/meus`, protegido por `autenticadoGuard`), exibindo pedidos do mais novo para o mais antigo, itens comprados, total e status `FINALIZADO`.
+5. **Admin (`/admin`)** — Gerenciamento de produtos protegido por `adminGuard` (visível apenas para administrador): tabela com nome, preço, estoque, ações *Editar*/*Excluir* e formulário de criar/editar (nome, preço `R$`, URL da imagem, estoque).
+
+> O frontend também conta com as páginas de entrada `/` (Home) e `/sobre` (institucional pré-renderizada).
 
 ## Divisão de Responsabilidades
 
 | Integrante | Área | Entregas principais |
 | :--- | :--- | :--- |
-| **Gustavo** | Backend: base e login | Conexão Supabase, `GET/POST/PUT/DELETE /api/produtos`, auth JWT e middlewares `autenticar` / `somenteAdmin` |
-| **Gabriel** | Backend: pedidos | `POST /api/pedidos` (transação + validação/baixa de estoque) e `GET /api/pedidos/meus` |
-| **Eric** | Banco, deploy e Admin | Supabase (`schema.sql` + `seed.sql`), tela `/admin`, deploy (Render + Vercel) e `.zip` final |
-| **Pedro** | Loja (frontend) | Correção de bugs do carrinho, estoque no card, preço em `R$`, finalizar pedido e tela `/pedidos` |
-| **Carol** | Login e conta (frontend) | Tela `/login`, `AuthService`, HTTP interceptor (`Bearer <token>`), ajuste do header e route guards |
+| **Gustavo** | Backend: base e login | Conexão PostgreSQL (Neon), `GET/POST/PUT/DELETE /api/produtos`, auth JWT e middlewares `autenticar` / `somenteAdmin` |
+| **Gabriel** | Backend: pedidos | `POST /api/pedidos` (transação + `FOR UPDATE` + validação/baixa de estoque) e `GET /api/pedidos/meus` |
+| **Eric** | Banco, deploy e Admin | Banco Neon (`schema.sql` + `seed.sql`), tela `/admin`, deploy na Vercel (API serverless + frontend Angular em projetos separados) e `.zip` final |
+| **Pedro** | Loja (frontend) | Catálogo, estoque no card, preço em `R$`, carrinho, checkout integrado ao backend e tela `/pedidos` |
+| **Carol** | Login e conta (frontend) | Tela `/login`, `AuthService`, HTTP interceptor (`Bearer <token>`), ajuste do header e route guards (`autenticadoGuard` / `adminGuard`) |
 
 ## Convenções de Código
 
 - **Frontend (`frontend/`)**: Angular 21 standalone components, `signal()`/`computed()` para estado reativo, `inject()` para DI, Angular Material, textos de UI e comentários em PT-BR, moeda formatada em `R$ 29,90`.
-- **Backend (`backend/`)**: Express 5 + TypeScript (`commonjs`), rotas agrupadas em `src/routes/`, respostas de erro em JSON (`{ erro: '...' }`).
+- **Backend (`backend/`)**: Express 5 + TypeScript (`commonjs`), rotas agrupadas em `src/routes/`, pool PostgreSQL em `src/db.ts` com `@vercel/functions/db-connections`, respostas de erro padronizadas em JSON (`{ erro: '...' }`).

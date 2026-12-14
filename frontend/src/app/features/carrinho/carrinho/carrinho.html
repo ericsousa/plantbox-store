@@ -1,33 +1,64 @@
 <section class="carrinho">
     <h2>Meu Carrinho</h2>
 
+    @if (erroCheckout()) {
+        <p class="alerta erro" role="alert">{{ erroCheckout() }}</p>
+    }
+
     @if (produtos().length === 0) {
         <p>Seu carrinho está vazio.</p>
         <a class="btn primary" (click)="continuarComprando()">Continuar comprando</a>
     } @else {
         <div class="lista">
             @for (item of produtos(); track item.produto.id) {
-                <div class="lista">
-                    <img class ="thumb" [src]="item.produto.imageUrl" [alt]="item.produto.nome"/>
+                <div class="item">
+                    <img class="thumb" [src]="item.produto.imageUrl" [alt]="item.produto.nome"/>
                     <div class="info">
                         <h3>{{ item.produto.nome }}</h3>
-                        <p class="preco">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}</p>
+                        <p class="preco">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</p>
                         <div class="qtd">
                             <label>Qtd</label>
-                            <input type="number" min="1" [value]="item.quantidade" {input}="atualizar(item.produto.id, $event)"/>
+                            <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                [max]="item.produto.estoque"
+                                [value]="item.quantidade"
+                                [disabled]="finalizando()"
+                                (input)="atualizar(item.produto.id, $event)"
+                                (blur)="restaurarInputSeVazio(item.produto.id, $event)"
+                            />
                         </div>
                         <div class="acoes">
-                            <button class="btn ghost" (click)="remover(item.produto.id)">Remover</button>
+                            <button
+                                class="btn ghost"
+                                [disabled]="finalizando()"
+                                (click)="remover(item.produto.id)"
+                            >
+                                Remover
+                            </button>
                         </div>
                     </div>
                 </div>
             }
         </div>
         <div class="resumo">
-            <p>Total: <strong> {{ total() | currency:'BRL':'symbol':'1.2-2': 'pt-BR'}}</strong></p>
+            <p>Total: <strong>{{ total() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong></p>
             <div class="botoes">
-                <button class="btn ghost" (click)="limpar()">Limpar Carrinho</button>
-                <button class="btn primary" (click)="checkout()">Finalizar Compra</button>
+                <button
+                    class="btn ghost"
+                    [disabled]="finalizando()"
+                    (click)="limpar()"
+                >
+                    Limpar Carrinho
+                </button>
+                <button
+                    class="btn primary"
+                    [disabled]="finalizando()"
+                    (click)="checkout()"
+                >
+                    {{ finalizando() ? 'Finalizando...' : 'Finalizar Compra' }}
+                </button>
             </div>
         </div>
     }

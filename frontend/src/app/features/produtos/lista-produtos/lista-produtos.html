@@ -7,11 +7,14 @@
     @if(carregando()) {
         <p>Carregando Produtos...</p>
     }
+    @else if(erroCarregamento()) {
+        <p class="erro">{{ erroCarregamento() }}</p>
+    }
     @else if(produtosExibidos().length == 0){
-    <p class="vazio">Nenhum produto encontrado para ser exibido.</p>
+        <p class="vazio">Nenhum produto encontrado para ser exibido.</p>
     }
     @else {
-        <div class ="grid">
+        <div class="grid">
             @for(prod of produtosExibidos(); track prod.id){
                 <app-card-produto [produto]="prod">
                 </app-card-produto>

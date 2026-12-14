@@ -1,12 +1,55 @@
-import { HttpInterceptorFn } from "@angular/common/http";
-import { inject, Inject } from "@angular/core";
-import { AuthService } from "../services/auth/auth.service";
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
+import { API_URL } from '../config/api';
+import { AuthService } from '../services/auth/auth.service';
+
+// Verifica se a URL pertence à mesma origem e ao prefixo de caminho da API da PlantBox
+function analisarUrlApi(url: string): { daApi: boolean; rotaAuthPublica: boolean } {
+  try {
+    const api = new URL(API_URL);
+    const destino = new URL(url);
+    const prefixoApi = api.pathname.replace(/\/+$/, '');
+    const daApi =
+      destino.origin === api.origin &&
+      (destino.pathname === prefixoApi || destino.pathname.startsWith(`${prefixoApi}/`));
+
+    if (!daApi) {
+      return { daApi: false, rotaAuthPublica: false };
+    }
+
+    const rotaAuthPublica =
+      destino.pathname === `${prefixoApi}/auth/login` ||
+      destino.pathname === `${prefixoApi}/auth/cadastro`;
+
+    return { daApi: true, rotaAuthPublica };
+  } catch {
+    return { daApi: false, rotaAuthPublica: false };
+  }
+}
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-    const token = inject(AuthService).token();
-    if (!token) return next(req);
+  const { daApi, rotaAuthPublica } = analisarUrlApi(req.url);
+  if (!daApi) {
+    return next(req);
+  }
 
-    return next(
-        req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-    );
+  const auth = inject(AuthService);
+  const token = auth.token();
+
+  // Só envia o token para a API da PlantBox e nunca nas rotas públicas de login/cadastro
+  const requisicao =
+    token && !rotaAuthPublica
+      ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+      : req;
+
+  return next(requisicao).pipe(
+    catchError((erro: unknown) => {
+      // Se uma rota protegida devolver 401 com sessão ativa, limpa a sessão expirada sem esconder erro de login
+      if (erro instanceof HttpErrorResponse && erro.status === 401 && !rotaAuthPublica && token) {
+        auth.sair();
+      }
+      return throwError(() => erro);
+    }),
+  );
 };
