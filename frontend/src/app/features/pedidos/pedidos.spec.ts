@@ -161,6 +161,47 @@ describe('Pedidos', () => {
     expect(component.pedidos()).toEqual([]);
     httpMock.expectNone(meusPedidosUrl);
   });
+
+  it('preserva o banner de pedido recém-criado na primeira carga e só limpa ao trocar de usuário', () => {
+    // Descarta a instância criada no beforeEach para isolar este cenário
+    fixture.destroy();
+
+    const estadoOriginal = window.history.state;
+    window.history.replaceState({ pedidoCriadoId: 15 }, '');
+
+    try {
+      const novaFixture = TestBed.createComponent(Pedidos);
+      const novoComp = novaFixture.componentInstance;
+
+      // Mesmo que os effects rodem antes do ngOnInit, o banner inicial não pode ser apagado
+      TestBed.tick();
+      novaFixture.detectChanges();
+
+      expect(novoComp.pedidoCriadoId()).toBe(15);
+      expect(novaFixture.nativeElement.textContent).toContain('Pedido #15 realizado com sucesso!');
+
+      const req = httpMock.expectOne(meusPedidosUrl);
+      req.flush(pedidosExemplo);
+      novaFixture.detectChanges();
+
+      expect(novoComp.pedidoCriadoId()).toBe(15);
+
+      // Ao trocar de conta, o banner do usuário anterior deve sumir
+      usuario.set({
+        id: 2,
+        nome: 'João',
+        email: 'joao@plantbox.com',
+        isAdmin: false,
+      });
+      novaFixture.detectChanges();
+
+      expect(novoComp.pedidoCriadoId()).toBeNull();
+      httpMock.expectOne(meusPedidosUrl).flush([]);
+      novaFixture.destroy();
+    } finally {
+      window.history.replaceState(estadoOriginal, '');
+    }
+  });
 });
 
 describe('Rota /pedidos e autenticadoGuard', () => {
