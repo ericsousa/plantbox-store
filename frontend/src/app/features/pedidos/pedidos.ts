@@ -44,7 +44,8 @@ export class Pedidos implements OnInit, OnDestroy {
   erro = signal('');
   pedidoCriadoId = signal<number | null>(null);
 
-  private ultimoUsuarioId: number | null | undefined = undefined;
+  // Inicializado com o usuário atual para o effect() reagir só a trocas reais de conta/logout
+  private ultimoUsuarioId: number | null = this.auth.usuario()?.id ?? null;
   private requisicaoAtual?: Subscription;
 
   constructor() {
@@ -70,10 +71,7 @@ export class Pedidos implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const usuarioId = this.auth.usuario()?.id ?? null;
-    this.ultimoUsuarioId = usuarioId;
-
-    if (usuarioId !== null) {
+    if (this.ultimoUsuarioId !== null && !this.requisicaoAtual) {
       this.carregarPedidos();
     }
   }
