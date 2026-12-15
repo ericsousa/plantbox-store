@@ -1,17 +1,14 @@
 <section class="catalogo">
-    <header class="barradetarefas">
-        <h2>Catálogo de Plantas</h2>
-        <div class="acoes-header">
-    </div>
-    </header>
+    <h2>Catálogo de plantas</h2>
+
     @if(carregando()) {
-        <p>Carregando Produtos...</p>
+        <p class="estado">Carregando produtos...</p>
     }
     @else if(erroCarregamento()) {
-        <p class="erro">{{ erroCarregamento() }}</p>
+        <p class="alerta erro">{{ erroCarregamento() }}</p>
     }
     @else if(produtosExibidos().length == 0){
-        <p class="vazio">Nenhum produto encontrado para ser exibido.</p>
+        <p class="estado">Nenhum produto encontrado para ser exibido.</p>
     }
     @else {
         <div class="grid">
