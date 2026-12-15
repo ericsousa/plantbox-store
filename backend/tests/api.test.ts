@@ -1,3 +1,6 @@
+// Testes HTTP das rotas do Express em uma porta local temporária. Os testes simulam consultas e transações do PostgreSQL.
+// Com os retornos controlados, conferem respostas HTTP, parâmetros de consulta, ordem das operações e liberação da conexão.
+
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
@@ -5,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import type { Express } from 'express';
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
+// Define o ambiente e o segredo de teste antes da importação do app, que assim não abre a porta de desenvolvimento.
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'segredo-teste-plantbox';
 
@@ -89,6 +93,7 @@ function mockarPoolConnect(
   };
 }
 
+// Importa o app depois de preparar o ambiente. A porta 0 deixa o sistema escolher uma porta livre.
 test.before(async () => {
   const serverMod = await import('../src/server');
   const dbMod = await import('../src/db');
@@ -106,6 +111,7 @@ test.before(async () => {
   });
 });
 
+// Fecha o servidor e encerra o pool para liberar os recursos da suíte.
 test.after(async () => {
   await new Promise<void>((resolve, reject) => {
     server.close((err) => (err ? reject(err) : resolve()));

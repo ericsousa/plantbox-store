@@ -1,7 +1,8 @@
+// Componente da página institucional. Fornece ao template a lista de integrantes exibida em /sobre.
+
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-/** Página institucional com a história e a equipe do projeto PlantBox. */
 @Component({
   selector: 'app-sobre',
   imports: [RouterLink],

@@ -1,7 +1,8 @@
+// Componente da rota inicial. Delega a vitrine ao ListaProdutos, também usado na rota /produtos.
+
 import { Component } from '@angular/core';
 import { ListaProdutos } from '../produtos/lista-produtos/lista-produtos';
 
-/** Página inicial da loja: exibe diretamente a vitrine de plantas. */
 @Component({
   selector: 'app-home',
   imports: [ListaProdutos],

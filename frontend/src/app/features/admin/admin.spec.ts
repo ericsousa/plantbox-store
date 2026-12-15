@@ -1,3 +1,5 @@
+// Testa os fluxos de produtos, pedidos e usuários do painel, incluindo confirmações, conflitos e respostas de acesso recusado.
+
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -91,6 +93,8 @@ describe('Admin', () => {
     },
   ];
 
+  // A montagem usa serviços HTTP reais com respostas controladas pelo HttpTestingController.
+  // Assim, cada cenário consegue inspecionar o caminho e o corpo da requisição antes de responder.
   beforeEach(async () => {
     usuarioAtual = signal<Usuario | null>({
       id: 1,

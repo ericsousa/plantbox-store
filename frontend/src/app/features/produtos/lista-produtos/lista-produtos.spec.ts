@@ -1,3 +1,5 @@
+// Testa a consulta da vitrine, o filtro por estoque e a diferença entre lista vazia e falha da API.
+
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';

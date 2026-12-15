@@ -1,4 +1,4 @@
-// Rotas de pedidos: criação, histórico do cliente e gestão administrativa.
+// Rotas de /api/pedidos. Registram compras, consultam históricos e controlam status e estoque em transações.
 import { Router } from 'express';
 import { pool } from '../db';
 import { autenticar, somenteAdmin } from '../middlewares/auth';
@@ -19,6 +19,7 @@ const TRANSICOES_PERMITIDAS: Record<string, readonly StatusDestino[]> = {
     FINALIZADO: [],
 };
 
+/** Confere se o valor é um destino aceito pela rota. A mudança será validada depois com base no status atual. */
 function statusDestinoValido(valor: unknown): valor is StatusDestino {
     return typeof valor === 'string' && (STATUS_DESTINO as readonly string[]).includes(valor);
 }
@@ -50,7 +51,7 @@ interface ItemCompra {
     precoEsperado?: number;
 }
 
-// Mantém compatibilidade com clientes que enviam inteiros como texto.
+/** Converte um número ou texto em inteiro positivo dentro da faixa da coluna do banco. */
 function inteiroPositivo(valor: unknown): number | null {
     if (typeof valor !== 'number' && typeof valor !== 'string') return null;
     const numero = Number(valor);
@@ -58,6 +59,7 @@ function inteiroPositivo(valor: unknown): number | null {
     return numero;
 }
 
+// POST /api/pedidos. Registra a compra da conta autenticada e baixa o estoque na mesma transação.
 pedidosRouter.post('/', autenticar, async (req, res) => {
     const usuarioId: number = res.locals.usuario.id;
     const itens = req.body?.itens;
@@ -103,8 +105,8 @@ pedidosRouter.post('/', autenticar, async (req, res) => {
         await client.query('BEGIN');
         const ids = Array.from(compra.keys());
 
-        // FOR UPDATE impede outra venda ou edição dessas linhas até o COMMIT ou ROLLBACK.
-        // Usamos sempre a ordem dos IDs para evitar travas em ordens diferentes.
+        // FOR UPDATE bloqueia a escrita concorrente nos produtos até o fim da transação.
+        // A ordem crescente dos IDs reduz o risco de impasse entre transações que disputam os mesmos produtos.
         const { rows: produtos } = await client.query<ProdutoDoBanco>(
             'SELECT id, nome, preco, estoque FROM produtos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
             [ids],
@@ -118,8 +120,8 @@ pedidosRouter.post('/', autenticar, async (req, res) => {
             return;
         }
 
-        // 3. Conferimos o preço visto pelo cliente, mas só o banco define o valor da venda.
-        // A soma em centavos evita diferenças de arredondamento entre os itens.
+        // 3. Comparamos o preço esperado com o preço do banco. O preço do banco determina o total da venda.
+        // Somar valores inteiros em centavos evita acumular imprecisões de ponto flutuante.
         let totalCentavos = 0;
         for (const produto of produtos) {
             const item = compra.get(produto.id)!; // A consulta só retorna IDs do mapa.
@@ -171,7 +173,7 @@ pedidosRouter.post('/', autenticar, async (req, res) => {
             await client.query('UPDATE produtos SET estoque = estoque - $1 WHERE id = $2', [quantidade, produto.id]);
         }
 
-        // 5. Pedido e baixa de estoque são confirmados juntos.
+        // 5. COMMIT confirma o pedido, os itens e a baixa de estoque juntos. ROLLBACK desfaz as alterações.
         await client.query('COMMIT');
         res.status(201).json({ id: pedido.id, total, status: pedido.status, criadoEm: pedido.criado_em });
     } catch (erro) {
@@ -223,19 +225,19 @@ const SQL_TODOS_PEDIDOS = `
     ORDER BY p.criado_em DESC, p.id DESC
 `;
 
-// GET /api/pedidos -> lista todos os pedidos da loja (somente admin)
+// GET /api/pedidos. Lista os pedidos da loja com itens e identificação do cliente. Requer admin.
 pedidosRouter.get('/', autenticar, somenteAdmin, async (_req, res) => {
     const { rows } = await pool.query(SQL_TODOS_PEDIDOS);
     res.json(rows);
 });
 
-// GET /api/pedidos/meus -> histórico do usuário logado, mais novo primeiro
+// GET /api/pedidos/meus. Filtra pelo usuário do token e retorna os pedidos mais recentes primeiro.
 pedidosRouter.get('/meus', autenticar, async (_req, res) => {
     const { rows } = await pool.query(SQL_MEUS_PEDIDOS, [res.locals.usuario.id]); // res.locals.usuario.id foi guardado pelo middleware autenticar
     res.json(rows);
 });
 
-// PATCH /api/pedidos/:id/status -> atualiza status do pedido (somente admin)
+// PATCH /api/pedidos/:id/status. Aplica uma transição válida e repõe estoque se o pedido pendente for cancelado. Requer admin.
 pedidosRouter.patch('/:id/status', autenticar, somenteAdmin, async (req, res) => {
     const id = lerIdPositivo(req.params.id);
     if (id === null) {
@@ -302,7 +304,7 @@ pedidosRouter.patch('/:id/status', autenticar, somenteAdmin, async (req, res) =>
 
             if (itens.length > 0) {
                 const produtoIds = itens.map((item) => item.produto_id);
-                // Mesma ordem crescente de IDs usada em POST /api/pedidos para evitar deadlocks.
+                // Segue a ordem de bloqueio do checkout para reduzir o risco de impasse entre compra e cancelamento.
                 const { rows: produtos } = await client.query<EstoqueProdutoBanco>(
                     'SELECT id, estoque FROM produtos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
                     [produtoIds],

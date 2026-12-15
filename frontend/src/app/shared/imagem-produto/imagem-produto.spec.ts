@@ -1,3 +1,5 @@
+// Testa a escolha entre imagem cadastrada, ilustração da planta e ilustração genérica, incluindo a recuperação após erro.
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ImagemProduto } from './imagem-produto';
 

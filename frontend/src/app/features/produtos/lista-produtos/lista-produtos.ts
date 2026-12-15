@@ -1,3 +1,5 @@
+// Carrega a vitrine usada em / e /produtos. O template lê os estados da consulta e monta a grade de plantas disponíveis.
+
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Produto } from '../../../model/produto';
@@ -16,11 +18,12 @@ export class ListaProdutos implements OnInit {
   private documento = inject(DOCUMENT);
 
   produtos = signal<Produto[]>([]);
-  // Vitrine pública (Home e /produtos) oculta plantas com estoque zerado; o Admin continua vendo todas.
+  // computed refaz o filtro quando a consulta atualiza a lista. A vitrine oculta estoque zero e o painel usa a lista completa.
   produtosDisponiveis = computed(() => this.produtos().filter((produto) => produto.estoque > 0));
   carregando = signal(true);
   erroCarregamento = signal('');
 
+  /** Inicia a primeira consulta ao catálogo quando o Angular inicializa o componente. */
   ngOnInit(): void {
     this.carregarProdutos();
   }

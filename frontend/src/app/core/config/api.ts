@@ -1,3 +1,5 @@
+// Ponto único para os serviços HTTP consultarem o endereço base da API configurado para o ambiente.
+
 import { environment } from '../../../environments/environment';
 
 // URL base da API:

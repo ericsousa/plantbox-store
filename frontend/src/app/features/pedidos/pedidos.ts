@@ -1,3 +1,5 @@
+// Página do histórico da conta ativa. Carrega os pedidos da API e mostra a confirmação da compra ao chegar do checkout.
+
 import { CurrencyPipe, DatePipe, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -64,16 +66,19 @@ export class Pedidos implements OnInit, OnDestroy {
     });
   }
 
+  /** Carrega o primeiro histórico quando há uma sessão e nenhuma consulta já foi iniciada. */
   ngOnInit(): void {
     if (this.ultimoUsuarioId !== null && !this.requisicaoAtual) {
       this.carregarPedidos();
     }
   }
 
+  /** Cancela a assinatura da consulta quando a tela sai da árvore do Angular. */
   ngOnDestroy(): void {
     this.requisicaoAtual?.unsubscribe();
   }
 
+  /** Substitui a consulta em andamento e atualiza os estados de carregamento, lista e erro. */
   carregarPedidos(): void {
     this.requisicaoAtual?.unsubscribe();
     this.carregando.set(true);
@@ -100,7 +105,7 @@ export class Pedidos implements OnInit, OnDestroy {
     return normalizarStatusPedido(status);
   }
 
-  // Lê o ID do pedido recém-criado enviado pelo carrinho via state da navegação
+  /** Lê o ID do checkout no estado do Router ou no histórico do navegador para exibir a confirmação. */
   private lerEstadoCheckout(): void {
     const navState = this.router.currentNavigation()?.extras.state as
       | { pedidoCriadoId?: unknown }
@@ -115,6 +120,7 @@ export class Pedidos implements OnInit, OnDestroy {
     }
   }
 
+  /** Exibe o erro da API quando houver ou oferece mensagens específicas para sessão expirada e falha de rede. */
   private extrairMensagemErro(err: HttpErrorResponse): string {
     if (typeof err.error?.erro === 'string' && err.error.erro.trim()) {
       return err.error.erro;

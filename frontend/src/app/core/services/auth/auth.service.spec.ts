@@ -1,3 +1,5 @@
+// Testa a restauração e a persistência da sessão, o login, o cadastro e a perda do acesso administrativo.
+
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
@@ -31,6 +33,7 @@ function criarStorageMemoria(): Storage {
 describe('AuthService', () => {
   let storage: Storage;
 
+  /** Usa um backend HTTP de teste para controlar a resposta da API e um Router com rotas mínimas para validar a navegação. */
   function configurar(): { service: AuthService; httpMock: HttpTestingController; router: Router } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({

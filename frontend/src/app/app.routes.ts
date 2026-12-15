@@ -1,3 +1,6 @@
+// Mapa de URLs e componentes da loja. Os guards controlam a entrada em pedidos e no painel administrativo.
+// O Router exibe o componente escolhido no router-outlet do template principal.
+
 import { Routes } from '@angular/router';
 import { Home } from './features/home/home';
 import { ListaProdutos } from './features/produtos/lista-produtos/lista-produtos';

@@ -1,5 +1,4 @@
-// Middlewares de segurança: conferem o login e a permissão antes de a rota rodar.
-// Middleware = "porteiro": se chamar next(), a requisição segue; se responder, ela para ali.
+// Middlewares de autenticação e autorização da API. A rota só executa se o middleware chamar next().
 
 import { Request, Response, NextFunction } from "express";
 import jwt from 'jsonwebtoken';
@@ -12,7 +11,10 @@ export interface UsuarioToken {
     isAdmin: boolean;
 }
 
-// Confere o token enviado no header "Authorization: Bearer <token>"
+/**
+ * Valida o JWT enviado em Authorization. Em caso de sucesso, coloca os dados da sessão em res.locals
+ * para os handlers desta requisição. Se o token estiver ausente ou for recusado, responde com 401.
+ */
 export function autenticar(req: Request, res: Response, next: NextFunction){
     const header = req.headers.authorization;
 
@@ -40,11 +42,10 @@ export function autenticar(req: Request, res: Response, next: NextFunction){
     }
 }
 
-// Só deixa passar administradores (usar sempre depois do autenticar).
-// Confere o crachá (JWT) e também o perfil atual no banco:
-// - quem foi promovido continua precisando fazer novo login (JWT antigo tem isAdmin = false);
-// - quem foi rebaixado perde o acesso imediatamente (mesmo com JWT antigo de admin).
-// 403 = sabemos quem é o usuário, mas ele não tem permissão.
+/**
+ * Executa depois de autenticar. Exige permissão no token e confirma o perfil atual no banco.
+ * Após promoção, um novo login atualiza o token. Após rebaixamento, o perfil no banco bloqueia o acesso com 403.
+ */
 export async function somenteAdmin(_req: Request, res: Response, next: NextFunction) {
     const usuario = res.locals.usuario as UsuarioToken | undefined;
 
@@ -53,6 +54,7 @@ export async function somenteAdmin(_req: Request, res: Response, next: NextFunct
         return;
     }
 
+    // O token informa a permissão no momento do login. Esta consulta verifica se ela ainda está em vigor.
     const { rows } = await pool.query<{ role: string }>(
         'SELECT role FROM usuarios WHERE id = $1',
         [usuario.id],

@@ -1,3 +1,5 @@
+// Diálogo compartilhado pelo cabeçalho e rodapé. O componente raiz escolhe o conteúdo e recebe a solicitação de fechamento.
+
 import { Component, ElementRef, effect, inject, input, output, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -157,6 +159,7 @@ export class ModalInformativo {
   aberto = input<TipoModalInformativo | null>(null);
   fechar = output<void>();
 
+  // viewChild acompanha a referência do template para o elemento nativo que abre e fecha o diálogo.
   private readonly dialogo = viewChild<ElementRef<HTMLDialogElement>>('dialogo');
   private readonly router = inject(Router);
 
@@ -187,10 +190,12 @@ export class ModalInformativo {
     });
   }
 
+  /** Emite a solicitação de fechamento para o componente que controla o estado do modal. */
   protected fecharModal(): void {
     this.fechar.emit();
   }
 
+  /** Distingue um clique no fundo do diálogo de um clique que veio de um de seus elementos internos. */
   protected aoClicarFundo(evento: MouseEvent): void {
     const elemento = this.dialogo()?.nativeElement;
     // Só fecha quando o clique acontece diretamente no fundo (backdrop) do <dialog>.
@@ -199,12 +204,14 @@ export class ModalInformativo {
     }
   }
 
+  /** Trata a tecla Escape pelo evento cancel do diálogo e mantém o estado sincronizado com o componente pai. */
   protected aoCancelar(evento: Event): void {
     // Evita o fechamento fora do controle do Angular quando o usuário aperta Escape.
     evento.preventDefault();
     this.fechar.emit();
   }
 
+  /** Solicita o fechamento do diálogo e navega até o catálogo. */
   protected conhecerPlantas(): void {
     this.fechar.emit();
     this.router.navigate(['/produtos']);

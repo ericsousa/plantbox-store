@@ -1,3 +1,5 @@
+// Contratos e chamadas HTTP para finalizar pedidos, ler o histórico e permitir a gestão administrativa do status.
+
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -83,7 +85,7 @@ export function formatarStatusPedido(status: string): string {
 /**
  * Serviço responsável pela comunicação com as rotas de pedidos da API.
  * O token Bearer é anexado automaticamente pelo authInterceptor.
- * Erros HTTP não são engolidos aqui para que cada tela trate o feedback corretamente.
+ * Propaga os erros HTTP para que cada tela apresente a orientação adequada.
  */
 @Injectable({
   providedIn: 'root',
@@ -92,18 +94,22 @@ export class PedidoService {
   private http = inject(HttpClient);
   private apiUrl = `${API_URL}/pedidos`;
 
+  /** Envia as quantidades e os preços esperados para a API confirmar e registrar a compra. */
   criarPedido(itens: ItemPedidoEnvio[]): Observable<PedidoCriado> {
     return this.http.post<PedidoCriado>(this.apiUrl, { itens });
   }
 
+  /** Busca o histórico da conta identificada pelo token anexado pelo interceptor. */
   listarMeusPedidos(): Observable<PedidoHistorico[]> {
     return this.http.get<PedidoHistorico[]>(`${this.apiUrl}/meus`);
   }
 
+  /** Busca a lista administrativa, incluindo os dados básicos de quem realizou cada pedido. */
   listarTodosAdmin(): Observable<PedidoAdmin[]> {
     return this.http.get<PedidoAdmin[]>(this.apiUrl);
   }
 
+  /** Solicita uma transição de status. A API valida a mudança e aplica a devolução de estoque quando cabível. */
   atualizarStatus(
     id: number,
     status: StatusPedidoAtualizacao,

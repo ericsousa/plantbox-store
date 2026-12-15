@@ -1,3 +1,5 @@
+// Cartão da vitrine. Combina o estoque do produto recebido com a quantidade já adicionada ao carrinho.
+
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -48,6 +50,7 @@ export class CardProduto {
     return item ? item.quantidade : 0;
   });
 
+  // Estoque zero e limite atingido produzem mensagens diferentes no botão de compra.
   esgotado = computed(() => this.produto().estoque <= 0);
   limiteAtingido = computed(() => this.qtdNoCarrinho() >= this.produto().estoque);
 

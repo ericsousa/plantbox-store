@@ -1,4 +1,4 @@
-// Os campos têm os mesmos nomes no catálogo, no Admin e na resposta da API.
+// Contrato de produto compartilhado pela vitrine e pelo painel. Os campos seguem os nomes retornados pela API.
 export interface Produto {
   id: number;
   nome: string;

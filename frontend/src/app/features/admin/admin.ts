@@ -1,3 +1,6 @@
+// Painel administrativo de produtos, pedidos e usuários. Coordena formulários, confirmações e respostas dos serviços HTTP.
+// A API valida as permissões, as transições de pedidos e as regras de estoque e exclusão.
+
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
@@ -85,10 +88,12 @@ export class Admin implements OnInit {
   excluindoUsuarioId = signal<number | null>(null);
   private usuariosCarregados = false;
 
+  /** Carrega os produtos, que são a aba exibida na abertura do painel. */
   ngOnInit(): void {
     this.carregarProdutos();
   }
 
+  /** Alterna o painel visível e carrega pedidos ou usuários na primeira visita à aba, evitando chamadas simultâneas. */
   selecionarAba(aba: AbaAdmin): void {
     this.abaAtiva.set(aba);
 
@@ -100,9 +105,10 @@ export class Admin implements OnInit {
   }
 
   // =========================================================================
-  // Aba Produtos (CRUD preservado — exibe todos os produtos, inclusive estoque 0)
+  // Gestão de produtos, inclusive itens com estoque zero.
   // =========================================================================
 
+  /** Atualiza a lista administrativa, incluindo produtos esgotados, e registra falhas da consulta. */
   carregarProdutos(): void {
     this.carregando.set(true);
     this.erroLista.set('');
@@ -121,6 +127,7 @@ export class Admin implements OnInit {
     });
   }
 
+  /** Preenche o formulário com os dados do produto e guarda o estoque original para comparar no salvamento. */
   iniciarEdicao(produto: Produto): void {
     this.editandoId.set(produto.id);
     this.estoqueOriginal = produto.estoque;
@@ -136,6 +143,7 @@ export class Admin implements OnInit {
     this.confirmandoExclusaoId.set(null);
   }
 
+  /** Volta o formulário ao modo de cadastro e descarta os valores da edição. */
   cancelarEdicao(): void {
     this.editandoId.set(null);
     this.estoqueOriginal = 0;
@@ -143,6 +151,10 @@ export class Admin implements OnInit {
     this.erroFormulario.set('');
   }
 
+  /**
+   * Valida o formulário e escolhe entre cadastrar e editar pelo ID selecionado.
+   * Na edição, envia o estoque original para detectar mudanças ocorridas durante o preenchimento.
+   */
   salvar(): void {
     // Evita envios duplicados enquanto uma requisição já está em andamento
     if (this.salvando()) return;
@@ -221,6 +233,7 @@ export class Admin implements OnInit {
     this.confirmandoExclusaoId.set(null);
   }
 
+  /** Solicita a exclusão e atualiza a lista após o sucesso. Trata o conflito quando o produto tem pedidos vinculados. */
   confirmarExclusao(produto: Produto): void {
     if (this.excluindoId() !== null) return;
 
@@ -262,6 +275,7 @@ export class Admin implements OnInit {
   // Aba Pedidos (PENDENTE -> ENVIADO -> ENTREGUE ou PENDENTE -> CANCELADO)
   // =========================================================================
 
+  /** Busca os pedidos da loja com os dados de cliente necessários ao painel. */
   carregarPedidos(): void {
     this.carregandoPedidos.set(true);
     this.erroPedidos.set('');
@@ -302,6 +316,7 @@ export class Admin implements OnInit {
     this.confirmandoCancelamentoPedidoId.set(null);
   }
 
+  /** Envia a transição à API e atualiza a linha com a resposta. Um cancelamento bem-sucedido também atualiza a lista de produtos. */
   atualizarStatusPedido(pedido: PedidoAdmin, novoStatus: StatusPedidoAtualizacao): void {
     if (this.atualizandoPedidoId() !== null) return;
 
@@ -347,9 +362,10 @@ export class Admin implements OnInit {
   }
 
   // =========================================================================
-  // Aba Usuários (listar, promover cliente para admin e rebaixar outro admin)
+  // Gestão de usuários: listagem, alteração de perfil e exclusão de outras contas.
   // =========================================================================
 
+  /** Busca a lista de usuários para gestão de perfil e exclusão de contas. */
   carregarUsuarios(): void {
     this.carregandoUsuarios.set(true);
     this.erroUsuarios.set('');
@@ -398,6 +414,7 @@ export class Admin implements OnInit {
     return pendente !== null && pendente.id === id && pendente.novoPapel === novoPapel;
   }
 
+  /** Marca a transição a confirmar e encerra qualquer confirmação de exclusão aberta. */
   pedirConfirmacaoAlteracaoPapel(usuario: UsuarioAdmin, novoPapel: PapelUsuario): void {
     if (this.ehUsuarioLogado(usuario)) return;
     this.erroAcaoUsuario.set('');
@@ -410,6 +427,7 @@ export class Admin implements OnInit {
     this.confirmandoAlteracaoUsuario.set(null);
   }
 
+  /** Envia a promoção ou o rebaixamento, substitui a linha após o sucesso e explica quando muda o acesso da conta. */
   confirmarAlteracaoPapel(usuario: UsuarioAdmin, novoPapel: PapelUsuario): void {
     if (
       this.alterandoUsuarioId() !== null ||
@@ -456,6 +474,7 @@ export class Admin implements OnInit {
     });
   }
 
+  /** Seleciona outra conta para exclusão e encerra qualquer confirmação de mudança de perfil aberta. */
   pedirConfirmacaoExclusaoUsuario(usuario: UsuarioAdmin): void {
     if (this.ehUsuarioLogado(usuario)) return;
     this.erroAcaoUsuario.set('');
@@ -468,6 +487,7 @@ export class Admin implements OnInit {
     this.confirmandoExclusaoUsuarioId.set(null);
   }
 
+  /** Solicita a exclusão de outra conta e mantém a linha quando a API recusa a operação por causa de pedidos vinculados. */
   confirmarExclusaoUsuario(usuario: UsuarioAdmin): void {
     if (
       this.excluindoUsuarioId() !== null ||
@@ -506,10 +526,10 @@ export class Admin implements OnInit {
   }
 
   // =========================================================================
-  // Helpers privados
+  // Validação do formulário e tratamento de respostas
   // =========================================================================
 
-  // Valida todos os campos do formulário antes de enviar a requisição à API
+  /** Converte campos do formulário em dados de produto ou registra o primeiro erro e retorna null. */
   private montarPayloadValidado(): DadosProduto | null {
     const nome = this.form.nome.trim();
     if (!nome) {
@@ -562,6 +582,7 @@ export class Admin implements OnInit {
     };
   }
 
+  /** Usa a mensagem da API quando disponível e traduz falhas comuns de conexão, sessão e permissão. */
   private extrairMensagemErro(err: HttpErrorResponse, padrao: string): string {
     if (typeof err.error?.erro === 'string' && err.error.erro.trim()) {
       return err.error.erro;
@@ -574,10 +595,10 @@ export class Admin implements OnInit {
     return padrao;
   }
 
+  /** Ao receber 403, invalida as listas administrativas sensíveis e as confirmações da aba, e aciona a revogação local quando aplicável. */
   private tratarSessaoAdminRevogada(err: HttpErrorResponse): void {
     if (err.status !== 403) return;
 
-    // Limpa dados administrativos em memória e revoga o acesso local para não manter /admin aberto.
     this.pedidos.set([]);
     this.usuarios.set([]);
     this.pedidosCarregados = false;

@@ -1,3 +1,5 @@
+<!-- Lista editável do carrinho e resumo da compra, ligados aos estados da conferência de estoque e do envio do pedido. -->
+
 <h1>Meu carrinho</h1>
 @if (produtos().length) {
   <p class="introducao">Confira as quantidades antes de finalizar o pedido.</p>
@@ -24,6 +26,7 @@
   <!-- O resumo fica ao lado dos produtos e passa para baixo em telas estreitas. -->
   <div class="layout">
     <ul class="painel itens" aria-label="Itens do carrinho">
+      <!-- O ID do produto mantém a identidade de cada linha ao ajustar quantidades ou remover itens. -->
       @for (item of produtos(); track item.produto.id) {
         <li>
           <app-imagem-produto [nome]="item.produto.nome" [imagemUrl]="item.produto.imagemUrl" />
@@ -51,6 +54,7 @@
       <div class="linha">Itens <span>{{ qtdProd() }}</span></div>
       <div class="linha total" aria-live="polite">Total <strong>{{ total() | currency:'BRL' }}</strong></div>
 
+      <!-- Uma falha na consulta mantém a seleção visível e oferece nova conferência antes de finalizar. -->
       @if (falhaConsulta()) {
         <p class="alerta erro" role="alert">Não foi possível conferir os preços e o estoque.</p>
         <button type="button" class="btn btn-contorno btn-largo" (click)="conferirProdutos()">

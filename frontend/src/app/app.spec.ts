@@ -1,3 +1,5 @@
+// Testa o componente raiz, a presença do cabeçalho e a abertura dos modais a partir de componentes filhos.
+
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -5,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { App } from './app';
 
+/** Simula localStorage em memória para isolar o estado usado pelos componentes filhos. */
 function criarStorageMemoria(): Storage {
   const dados = new Map<string, string>();
   return {
