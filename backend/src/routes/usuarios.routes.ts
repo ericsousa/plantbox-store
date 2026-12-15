@@ -1,4 +1,4 @@
-// Rotas de usuários: listagem, alteração de perfil e exclusão de terceiros (somente admin).
+// Rotas administrativas em /api/usuarios. Listam contas, alteram perfis e excluem outras contas sem pedidos.
 
 import { Router } from 'express';
 import { pool } from '../db';
@@ -21,11 +21,12 @@ interface UsuarioRoleBanco {
     role: RoleUsuario;
 }
 
+/** Restringe o perfil recebido aos valores de cliente e administrador aceitos pela tabela. */
 function roleValido(valor: unknown): valor is RoleUsuario {
     return valor === 'admin' || valor === 'cliente';
 }
 
-// GET /api/usuarios -> lista usuários cadastrados sem expor senha_hash (somente admin)
+// GET /api/usuarios. Lista os dados de gestão de conta e omite o hash de senha. Requer admin.
 usuariosRouter.get('/', autenticar, somenteAdmin, async (_req, res) => {
     const { rows } = await pool.query<UsuarioPublico>(
         'SELECT id, nome, email, role FROM usuarios ORDER BY id',
@@ -33,7 +34,7 @@ usuariosRouter.get('/', autenticar, somenteAdmin, async (_req, res) => {
     res.json(rows);
 });
 
-// PATCH /api/usuarios/:id/role -> promove ou rebaixa outra conta (somente admin)
+// PATCH /api/usuarios/:id/role. Promove ou rebaixa outra conta e revalida o administrador dentro da transação.
 usuariosRouter.patch('/:id/role', autenticar, somenteAdmin, async (req, res) => {
     const alvoId = lerIdPositivo(req.params.id);
     if (alvoId === null) {
@@ -60,7 +61,7 @@ usuariosRouter.patch('/:id/role', autenticar, somenteAdmin, async (req, res) => 
     try {
         await client.query('BEGIN');
 
-        // Travar ator e alvo em ordem crescente de ID garante serialização sem deadlock.
+        // Bloquear os dois registros em ordem crescente evita ordens opostas entre essas operações.
         const idsOrdenados = atorId < alvoId ? [atorId, alvoId] : [alvoId, atorId];
         const { rows: usuariosTravados } = await client.query<UsuarioRoleBanco>(
             `SELECT id, role
@@ -120,7 +121,7 @@ usuariosRouter.patch('/:id/role', autenticar, somenteAdmin, async (req, res) => 
     }
 });
 
-// DELETE /api/usuarios/:id -> exclui outra conta sem pedidos vinculados (somente admin)
+// DELETE /api/usuarios/:id. Exclui outra conta quando não há pedidos vinculados. Requer admin.
 usuariosRouter.delete('/:id', autenticar, somenteAdmin, async (req, res) => {
     const alvoId = lerIdPositivo(req.params.id);
     if (alvoId === null) {

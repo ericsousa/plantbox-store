@@ -1,3 +1,5 @@
+<!-- Template do painel com três abas na mesma rota. Mostra formulários, estados de consulta e confirmações por linha. -->
+
 <section class="admin-page">
   <h1>Painel administrativo</h1>
   <p class="introducao">Gerencie os produtos, pedidos e usuários da PlantBox.</p>
@@ -36,7 +38,7 @@
     </button>
   </nav>
 
-  <!-- Aba 1: Produtos (CRUD preservado, incluindo itens com estoque zero) -->
+  <!-- A tabela administrativa inclui produtos esgotados e compartilha os dados com o formulário de edição. -->
   @if (abaAtiva() === 'produtos') {
     <div class="layout-admin" role="tabpanel" aria-label="Gestão de produtos">
       <!-- Formulário único à esquerda para cadastrar ou editar produto -->
@@ -221,7 +223,7 @@
     </div>
   }
 
-  <!-- Aba 2: Pedidos -->
+  <!-- Ações de cada pedido dependem do status que a API retornou. A API confere a transição ao receber a solicitação. -->
   @if (abaAtiva() === 'pedidos') {
     <section class="painel gestao" role="tabpanel" aria-label="Pedidos da loja">
       <div class="gestao-topo">
@@ -358,7 +360,7 @@
     </section>
   }
 
-  <!-- Aba 3: Usuários -->
+  <!-- A aba distingue a conta ativa das demais antes de oferecer ações de perfil ou exclusão. -->
   @if (abaAtiva() === 'usuarios') {
     <section class="painel gestao" role="tabpanel" aria-label="Usuários cadastrados">
       <div class="gestao-topo">
@@ -373,6 +375,7 @@
         </button>
       </div>
 
+      <!-- Mostra o aviso de novo login apenas durante a confirmação de uma promoção. -->
       @if (confirmandoAlteracaoUsuario()?.novoPapel === 'admin') {
         <p class="alerta suave" role="status">
           Clientes promovidos precisam fazer login novamente para receber as novas permissões.

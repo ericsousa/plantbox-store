@@ -1,3 +1,5 @@
+// Confere os contratos HTTP para listar contas, alterar perfis e excluir usuários, incluindo a propagação de erros.
+
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

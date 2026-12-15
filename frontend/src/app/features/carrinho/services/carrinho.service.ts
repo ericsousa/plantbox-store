@@ -1,3 +1,5 @@
+// Guarda o carrinho compartilhado entre catálogo, cabeçalho e checkout. Restaura a seleção do navegador e calcula quantidade e total.
+
 import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { ItemPedido } from '../../../model/item-pedido';
@@ -36,7 +38,7 @@ export class CarrinhoService {
   constructor() {
     if (!this.navegador) return;
 
-    // Salvar no navegador é um efeito da mudança da lista. Não é uma regra de cálculo.
+    // O effect acompanha a lista e sincroniza o armazenamento do navegador quando ela muda.
     effect(() => {
       const itens = this.lista();
       try {
@@ -48,6 +50,7 @@ export class CarrinhoService {
     });
   }
 
+  /** Lê o armazenamento atual ou o legado, adapta o campo de imagem e normaliza os itens válidos para o modelo atual. */
   private lerItens(): ItemPedido[] {
     if (!this.navegador) return [];
 
@@ -85,7 +88,7 @@ export class CarrinhoService {
     }
   }
 
-  // Dados locais podem ter sido alterados fora da aplicação.
+  /** Valida a estrutura e os limites dos itens lidos do armazenamento antes de usá-los. */
   private itemValido(valor: unknown): valor is ItemPedido {
     if (!valor || typeof valor !== 'object') return false;
     const { produto, quantidade } = valor as Partial<ItemPedido>;
@@ -98,6 +101,7 @@ export class CarrinhoService {
       && Number.isInteger(quantidade) && quantidade > 0;
   }
 
+  /** Adiciona ou soma unidades à linha existente e limita a quantidade ao estoque informado. */
   adicionar(produto: Produto, quantidade = 1): void {
     if (!Number.isInteger(produto.estoque) || produto.estoque <= 0) return;
     if (!Number.isInteger(quantidade) || quantidade <= 0) return;
@@ -114,6 +118,7 @@ export class CarrinhoService {
     this.lista.set(itens);
   }
 
+  /** Troca a quantidade de uma linha existente. Zero ou valor negativo remove a linha. */
   atualizarQtd(id: number, quantidade: number): void {
     if (!Number.isInteger(quantidade)) return;
     if (quantidade <= 0) {
@@ -138,7 +143,7 @@ export class CarrinhoService {
     this.lista.set([]);
   }
 
-  /** Atualiza o que veio do navegador e informa ao cliente o que mudou na compra. */
+  /** Reconcilia a seleção local com o catálogo atual e devolve avisos de preço, quantidade ou indisponibilidade. */
   sincronizar(catalogo: Produto[]): string[] {
     const itens: ItemPedido[] = [];
     const avisos: string[] = [];

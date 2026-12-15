@@ -1,3 +1,5 @@
+// Rodapé da loja. Solicita a abertura dos modais ao componente raiz e consulta a sessão para exibir o link administrativo.
+
 import { Component, inject, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../services/auth/auth.service';

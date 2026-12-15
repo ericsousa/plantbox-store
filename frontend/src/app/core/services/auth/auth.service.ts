@@ -1,3 +1,6 @@
+// Faz login, cadastro e encerramento de sessão. Expõe o usuário atual e o perfil ao cabeçalho, aos guards e ao interceptor.
+// Os signals guardam o estado em memória e o localStorage permite recuperá-lo ao reabrir a aplicação.
+
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
@@ -20,6 +23,7 @@ interface RespostaAuth {
 const CHAVE_TOKEN = 'plantbox_token';
 const CHAVE_USUARIO = 'plantbox_usuario';
 
+/** Valida a estrutura do usuário recuperado do armazenamento antes de usá-lo como estado da sessão. */
 function usuarioValido(valor: unknown): valor is Usuario {
   if (!valor || typeof valor !== 'object') return false;
   const u = valor as Partial<Usuario>;
@@ -37,6 +41,7 @@ function usuarioValido(valor: unknown): valor is Usuario {
   providedIn: 'root',
 })
 export class AuthService {
+  // inject() obtém dependências configuradas no Angular. O serviço pode usar HttpClient e Router sem criá-los.
   private http = inject(HttpClient);
   private router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -46,23 +51,27 @@ export class AuthService {
   private _token = signal<string | null>(this.sessaoInicial.token);
   private _usuario = signal<Usuario | null>(this.sessaoInicial.usuario);
 
+  // As telas leem os signals expostos. Os computed recalculam login e perfil quando a sessão muda.
   token = this._token.asReadonly();
   usuario = this._usuario.asReadonly();
   logado = computed(() => this._token() !== null);
   ehAdmin = computed(() => this._usuario()?.isAdmin === true);
 
+  /** Solicita a autenticação à API. O operador tap salva a sessão recebida e entrega a mesma resposta a quem assina o Observable. */
   login(email: string, senha: string): Observable<RespostaAuth> {
     return this.http
       .post<RespostaAuth>(`${this.apiUrl}/login`, { email, senha })
       .pipe(tap((resp) => this._salvarSessao(resp)));
   }
 
+  /** Cria a conta e aproveita o token e o usuário retornados para iniciar a sessão automaticamente. */
   cadastrar(nome: string, email: string, senha: string): Observable<RespostaAuth> {
     return this.http
       .post<RespostaAuth>(`${this.apiUrl}/cadastro`, { nome, email, senha })
       .pipe(tap((resp) => this._salvarSessao(resp)));
   }
 
+  /** Limpa a sessão em memória e no navegador. Volta ao login e sinaliza quando a API recusou a sessão. */
   sair(expirada = false): void {
     this._token.set(null);
     this._usuario.set(null);
@@ -94,6 +103,7 @@ export class AuthService {
     this.router.navigate(['/produtos']);
   }
 
+  /** Atualiza os signals imediatamente e tenta persistir o token e o usuário quando está no navegador. */
   private _salvarSessao(resp: RespostaAuth): void {
     this._token.set(resp.token);
     this._usuario.set(resp.usuario);
@@ -107,7 +117,9 @@ export class AuthService {
     }
   }
 
+  /** Restaura a sessão para inicializar os signals e descarta dados incompletos, antigos ou com JSON inválido. */
   private _lerSessaoInicial(): { token: string | null; usuario: Usuario | null } {
+    // O servidor também pode criar este serviço durante a renderização. localStorage só existe no navegador.
     if (!this.isBrowser) return { token: null, usuario: null };
 
     try {
@@ -132,6 +144,7 @@ export class AuthService {
     }
   }
 
+  /** Remove as duas chaves da sessão no navegador, mesmo quando a sessão em memória já foi encerrada. */
   private _limparArmazenamento(): void {
     if (!this.isBrowser) return;
     try {

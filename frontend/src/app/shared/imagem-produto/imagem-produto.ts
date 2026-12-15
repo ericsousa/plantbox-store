@@ -1,3 +1,5 @@
+// Escolhe a imagem de uma planta na vitrine, no carrinho e no histórico. Recorre a uma ilustração local quando necessário.
+
 import { Component, computed, input } from '@angular/core';
 
 // As ilustrações acompanham a loja, inclusive quando o cadastro antigo aponta para placehold.co.
@@ -30,6 +32,7 @@ export class ImagemProduto {
     return url;
   });
 
+  /** Responde ao evento de erro trocando a imagem cadastrada por uma ilustração local. */
   usarIlustracao(evento: Event): void {
     const imagem = evento.target as HTMLImageElement;
     // Uma falha da própria ilustração não pode provocar uma sequência de novas tentativas.

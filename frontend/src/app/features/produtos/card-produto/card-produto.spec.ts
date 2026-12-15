@@ -1,3 +1,5 @@
+// Testa a exibição do cartão, os limites do carrinho e a duração do feedback temporário de inclusão.
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -69,6 +71,7 @@ describe('CardProduto', () => {
   });
 
   it('adiciona ao carrinho e exibe feedback "Adicionado ✓" por 750ms', () => {
+    // O relógio controlado permite observar o feedback antes e depois dos 750 ms sem esperar em tempo real.
     vi.useFakeTimers();
     const el = fixture.nativeElement as HTMLElement;
     const botao = el.querySelector('.btn-comprar') as HTMLButtonElement;

@@ -1,3 +1,5 @@
+// Testa os dois formulários, o feedback de autenticação e as rotas escolhidas após login ou cadastro.
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgForm } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
@@ -174,6 +176,7 @@ describe('Login', () => {
 
   it('bloqueia envios concorrentes entre login e cadastro enquanto há requisição pendente', async () => {
     const { fixture, component } = await criarComponente();
+    // O teste controla quando o login responde para verificar o bloqueio de um segundo envio enquanto o primeiro está pendente.
     const loginPendente$ = new Subject<typeof respostaAuthExemplo>();
     authStub.login.mockReturnValue(loginPendente$.asObservable());
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);

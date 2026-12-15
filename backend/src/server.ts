@@ -1,4 +1,5 @@
-// Ponto de entrada da API: cria o servidor, liga os middlewares e as rotas.
+// Ponto de entrada da API REST. Configura o Express e monta os módulos por prefixo.
+// A Vercel e os testes reutilizam o app exportado. Na execução local, o próprio módulo abre a porta.
 
 import 'dotenv/config'; // carrega o .env (precisa ser o primeiro import)
 import express, { Request, Response, NextFunction } from 'express';
@@ -11,7 +12,7 @@ import { usuariosRouter } from './routes/usuarios.routes';
 
 const app = express();
 
-// Middlewares: rodam em toda requisição, antes das rotas
+// CORS permite chamadas do frontend. O parser de JSON preenche req.body antes de executar as rotas.
 app.use(cors()); // Libera o Angular (outro endereço) a chamar a API
 app.use(express.json()); // Permite ler JSON no corpo das requisições (POST/PUT)
 
@@ -26,12 +27,13 @@ app.get('/api/health/db', async (_req, res) => {
     res.json({ ok: true, banco: 'conectado', agora: result.rows[0].agora });
 });
 
+// Cada Router define os caminhos a partir do prefixo registrado aqui.
 app.use('/api/auth', authRouter);
 app.use('/api/produtos', produtosRouter);
 app.use('/api/pedidos', pedidosRouter);
 app.use('/api/usuarios', usuariosRouter);
 
-// Erros não tratados nas rotas caem aqui (ex.: JSON malformado ou banco fora do ar)
+// O Express 5 encaminha falhas de handlers assíncronos para este middleware de quatro argumentos.
 app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {
     // Corpo JSON inválido enviado pelo cliente (capturado pelo express.json())
     if (

@@ -1,8 +1,9 @@
--- PlantBox Store - Migração segura para ciclo de status dos pedidos
+-- PlantBox Store - Migração do ciclo de status em bancos que já têm a tabela pedidos.
 -- Pode ser executada mais de uma vez em bancos existentes (idempotente).
 -- Pedidos legados com status 'FINALIZADO' são preservados como estado terminal,
 -- sem inventar envio ou entrega.
 
+-- Aplica as alterações em uma transação, para evitar que só parte da migração seja confirmada.
 BEGIN;
 
 -- 1. Novos pedidos passam a ser criados com status PENDENTE.

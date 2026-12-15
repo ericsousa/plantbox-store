@@ -1,3 +1,5 @@
+// Testa a reconciliação do carrinho com o catálogo, a edição de itens e a finalização da compra com respostas HTTP controladas.
+
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

@@ -1,4 +1,5 @@
-// Um pool por instância da API. As rotas usam pool.query e devolvem a conexão ao pool.
+// Pool do PostgreSQL compartilhado pelas rotas em cada instância da API.
+// pool.query gerencia a conexão para uma consulta. Uma transação usa pool.connect e libera o cliente no finally.
 import { attachDatabasePool } from '@vercel/functions/db-connections';
 import { Pool } from 'pg';
 
@@ -12,6 +13,7 @@ export const pool = new Pool({
     connectionString,
     // O pg lê sslmode da URL. Para Neon, use verify-full; para banco local, disable.
     enableChannelBinding: true,
+    // Limita as conexões por instância e define tempos para conexões ociosas ou indisponíveis.
     max: 5,
     idleTimeoutMillis: 5000,
     connectionTimeoutMillis: 5000,

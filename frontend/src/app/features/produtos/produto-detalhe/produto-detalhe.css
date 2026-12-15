@@ -1,3 +1,5 @@
+/* Estilos da página de detalhe. Organiza a imagem, as informações e a ação de compra. */
+
 .detalhe {
   display: flex;
   flex-direction: column;
@@ -145,6 +147,7 @@
   text-align: center;
 }
 
+/* Coloca a imagem e as informações em sequência quando as duas colunas ficam estreitas. */
 @media (max-width: 720px) {
   .detalhe-grid {
     grid-template-columns: 1fr;

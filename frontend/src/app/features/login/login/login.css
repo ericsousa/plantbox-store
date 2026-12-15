@@ -1,3 +1,5 @@
+/* Organiza os painéis de login e cadastro. Os campos e botões usam os estilos globais. */
+
 .introducao {
   margin: 10px 0 clamp(22px, 3vw, 42px);
   color: var(--texto-suave);
@@ -14,6 +16,7 @@ h2 { margin: 0 0 18px; }
 small { color: var(--texto-suave); }
 small.erro { color: var(--vermelho); }
 
+/* Empilha os formulários em telas estreitas. */
 @media (max-width: 690px) {
   .formularios { grid-template-columns: minmax(0, 1fr); }
 }

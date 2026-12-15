@@ -1,3 +1,5 @@
+/* Estilos da estrutura raiz, que organiza cabeçalho, conteúdo da rota e rodapé. */
+
 /* Estrutura principal sobre o fundo contínuo #fcfbf7, sem caixa branca pesada */
 .pagina {
   display: flex;

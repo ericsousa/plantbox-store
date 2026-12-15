@@ -1,4 +1,4 @@
-// Rotas de autenticação: cadastro e login de usuários.
+// Cadastro e login públicos em /api/auth. Retornam o usuário e o JWT que o Angular usa para iniciar a sessão.
 
 import jwt from 'jsonwebtoken';
 import { pool } from '../db';
@@ -16,8 +16,7 @@ interface UsuarioDoBanco {
     senha_hash: string;
 }
 
-// Cria o token (crachá) que o Angular vai enviar nas próximas requisições
-// O token é assinado com o JWT_SECRET: se alguém alterar o conteúdo, a assinatura deixa de valer
+/** Assina o JWT com a identidade e o perfil do login. Alterar o conteúdo invalida a assinatura. */
 function gerarToken(usuario: UsuarioDoBanco) {
     return jwt.sign(
         { id: usuario.id, isAdmin: usuario.role === 'admin' },
@@ -26,12 +25,12 @@ function gerarToken(usuario: UsuarioDoBanco) {
     );
 }
 
-// Formato do usuário devolvido pela API (nunca devolver a senha)
+/** Seleciona os dados públicos da conta e converte o perfil do banco em isAdmin. */
 function paraJson(usuario: UsuarioDoBanco) {
     return { id: usuario.id, nome: usuario.nome, email: usuario.email, isAdmin: usuario.role === 'admin' };
 }
 
-// POST /api/auth/cadastro -> cria a conta e já devolve o token (usuário entra logado)
+// POST /api/auth/cadastro. Cria uma conta de cliente e devolve os dados para iniciar a sessão.
 authRouter.post('/cadastro', async (req, res) => {
     // "?? {}" evita erro se a requisição chegar sem corpo
     const { nome, email, senha } = req.body ?? {};
@@ -78,7 +77,7 @@ authRouter.post('/cadastro', async (req, res) => {
     }
 });
 
-// POST /api/auth/login -> confere e-mail e senha e devolve o token
+// POST /api/auth/login. Valida as credenciais e emite um token usando o perfil atual da conta.
 authRouter.post('/login', async (req, res) => {
     const { email, senha } = req.body ?? {};
 
@@ -95,7 +94,7 @@ authRouter.post('/login', async (req, res) => {
     ]);
     const usuario = rows[0];
 
-    // bcrypt.compare gera o hash da senha digitada e compara com o hash salvo no banco
+    // bcrypt.compare verifica a senha informada usando o hash armazenado.
     // Mesma mensagem para e-mail ou senha errados: não revela qual dos dois falhou
     if (!usuario || !(await bcrypt.compare(senhaTexto, usuario.senha_hash))) {
         res.status(401).json({ erro: 'E-mail ou senha incorretos' });

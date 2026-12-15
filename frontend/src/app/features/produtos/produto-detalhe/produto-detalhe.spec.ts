@@ -1,3 +1,5 @@
+// Testa a consulta guiada pelo ID da rota, o retorno ao catálogo e os estados de erro e disponibilidade do produto.
+
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
@@ -40,6 +42,7 @@ describe('ProdutoDetalhe', () => {
 
   beforeEach(async () => {
     vi.stubGlobal('localStorage', criarStorageMemoria());
+    // O BehaviorSubject entrega o ID inicial ao componente e permite simular outra URL sem recriar a tela.
     paramMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({ id: '3' }));
 
     await TestBed.configureTestingModule({

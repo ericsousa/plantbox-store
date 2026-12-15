@@ -1,3 +1,5 @@
+// Testa as decisões de navegação dos guards para visitante, cliente, administrador e sessão inválida.
+
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -37,6 +39,7 @@ describe('auth guards', () => {
     vi.unstubAllGlobals();
   });
 
+  /** Alimenta o armazenamento antes de instanciar o AuthService para exercitar a restauração da sessão. */
   function configurar(token?: string, usuario?: object): Router {
     const storage = criarStorageMemoria();
     if (token) storage.setItem('plantbox_token', token);

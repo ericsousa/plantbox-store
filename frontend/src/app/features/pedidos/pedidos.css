@@ -1,3 +1,5 @@
+/* Estilos da confirmação e do histórico, com cartões, itens do pedido e selos de status. */
+
 .introducao {
   margin: 8px 0 clamp(22px, 3vw, 40px);
   color: var(--texto-suave);
@@ -123,6 +125,7 @@
   }
 }
 
+/* Reorganiza os dados do item nas telas mais estreitas. */
 @media (max-width: 420px) {
   .pedido-item {
     grid-template-columns: auto minmax(0, 1fr);

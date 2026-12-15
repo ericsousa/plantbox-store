@@ -1,3 +1,5 @@
+// Testa a apresentação do histórico, os estados de consulta, a confirmação pós-compra e a troca da conta ativa.
+
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

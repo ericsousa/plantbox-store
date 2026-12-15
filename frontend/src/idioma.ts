@@ -1,3 +1,5 @@
+// Define o locale usado pelos formatos do Angular. A aplicação e os testes importam esta configuração.
+
 import { registerLocaleData } from '@angular/common';
 import portugues from '@angular/common/locales/pt';
 import { LOCALE_ID } from '@angular/core';

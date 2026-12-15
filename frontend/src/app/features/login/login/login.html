@@ -1,3 +1,5 @@
+<!-- Formulários independentes de login e cadastro. Os erros do template estão associados aos campos correspondentes. -->
+
 <h1>Sua conta</h1>
 <p class="introducao">
   @if (voltarAoCarrinho) {
@@ -7,6 +9,7 @@
   }
 </p>
 
+<!-- O AuthService sinaliza sessão recusada com o parâmetro expirada na URL. -->
 @if (sessaoExpirada) {
   <p role="alert" class="alerta erro">Sua sessão expirou. Entre novamente para continuar.</p>
 }

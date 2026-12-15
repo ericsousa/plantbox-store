@@ -1,3 +1,5 @@
+// Testa que a página inicial carrega a vitrine compartilhada e aplica o mesmo filtro de disponibilidade do catálogo.
+
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';

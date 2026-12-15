@@ -1,3 +1,5 @@
+// Componente de login e cadastro. Usa o AuthService e conduz o usuário ao catálogo ou de volta ao carrinho.
+
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -31,6 +33,7 @@ export class Login {
     return this.rota.snapshot.queryParamMap.get('retorno') === 'carrinho';
   }
 
+  /** Envia credenciais válidas ao AuthService, apresenta falhas no formulário de login e redireciona em caso de sucesso. */
   entrar(form: NgForm): void {
     if (this.enviando()) return;
     this.erroLogin.set('');
@@ -46,6 +49,7 @@ export class Login {
     });
   }
 
+  /** Valida o formulário e os campos após remover espaços das extremidades. Em caso de sucesso, continua com a sessão criada pela API. */
   cadastrar(form: NgForm): void {
     if (this.enviando()) return;
     this.erroCadastro.set('');
@@ -69,8 +73,9 @@ export class Login {
     });
   }
 
+  /** Escolhe a rota após a autenticação com base no parâmetro de retorno, limitado a carrinho ou catálogo. */
   private continuar(): void {
-    // Só aceitamos dois destinos conhecidos. O cliente ainda precisa confirmar a compra.
+    // Voltar ao carrinho preserva a etapa em que o cliente precisa confirmar a compra.
     const destino = this.voltarAoCarrinho ? '/carrinho' : '/produtos';
     this.router.navigate([destino]);
   }

@@ -1,3 +1,5 @@
+<!-- Estrutura da aplicação. Cabeçalho e rodapé pedem ao componente raiz para abrir os modais informativos. -->
+
 <div class="pagina">
   <app-header
     [titulo]="title()"
@@ -6,6 +8,7 @@
   />
 
   <main class="conteudo">
+    <!-- O Angular monta aqui o componente associado à URL atual. -->
     <router-outlet />
   </main>
 

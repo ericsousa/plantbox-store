@@ -1,8 +1,9 @@
+// Define quando o Angular gera HTML no build e quando deixa a renderização para o navegador.
+
 import { RenderMode, ServerRoute } from '@angular/ssr';
 
-// Somente páginas puramente estáticas são pré-renderizadas no build.
-// Rotas dinâmicas (produtos/:id), com estoque ao vivo da API ou dependentes de sessão/localStorage
-// (carrinho, login, admin, pedidos) renderizam no cliente (CSR).
+// A página Sobre é gerada no build. As demais rotas usam CSR (renderização no navegador),
+// onde podem consultar dados atuais da API e acessar a sessão armazenada no navegador.
 export const serverRoutes: ServerRoute[] = [
   {
     path: 'sobre',

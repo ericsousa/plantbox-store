@@ -1,3 +1,5 @@
+<!-- Template da vitrine compartilhada pela Home e pelo catálogo, com banner e estados da consulta à API. -->
+
 <!-- Banner inicial (Hero) com arte botânica em camadas -->
 <section class="hero" aria-label="Apresentação da PlantBox">
   <div class="arte" aria-hidden="true">
@@ -43,6 +45,7 @@
     <p class="estado">Nenhuma planta disponível no momento.</p>
   } @else {
     <div class="grid">
+      <!-- O ID permite ao Angular reaproveitar o cartão correspondente quando a lista muda. -->
       @for (produto of produtosDisponiveis(); track produto.id) {
         <app-card-produto [produto]="produto" />
       }

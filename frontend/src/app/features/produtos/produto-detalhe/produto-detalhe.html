@@ -1,3 +1,5 @@
+<!-- Exibe o carregamento, a falha ou as informações da planta, com ações condicionadas ao estoque e ao carrinho. -->
+
 <section class="detalhe">
   <a class="link-voltar" routerLink="/produtos">← Voltar para o catálogo</a>
 
@@ -28,6 +30,7 @@
           </p>
         }
 
+        <!-- Mostra a seleção atual para explicar ao cliente por que o botão pode atingir o limite. -->
         @if (qtdNoCarrinho() > 0) {
           <p class="aviso-carrinho">
             Você já tem {{ qtdNoCarrinho() }}
