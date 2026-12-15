@@ -177,7 +177,7 @@
             ├── core/            <span class="tree-comment"># Header, Footer, AuthService, Guards, Interceptor, Logger</span>
             ├── features/        <span class="tree-comment"># Telas: home, produtos, carrinho, login, pedidos, admin</span>
             ├── model/           <span class="tree-comment"># Interfaces Produto (com ProdutoMapper) e ItemPedido</span>
-            └── shared/          <span class="tree-comment"># Pipes (DescontoPipe, Truncar) e controles reutilizáveis</span></div>
+            └── shared/          <span class="tree-comment"># Pipes reutilizáveis (DescontoPipe, Truncar)</span></div>
 
         <div class="deep-only">
           <h2>Como Rodar o Projeto Localmente</h2>
@@ -343,8 +343,8 @@ npm start                     # Abre http://localhost:4200 (aponta para localhos
                 <td><a href="#fe-bootstrap-core">Bootstrap &amp; Core →</a></td>
               </tr>
               <tr data-cat="fe-core">
-                <td><code>frontend/src/app/shared/pipes/*</code> &amp; <code>quantidade-controle/*</code></td>
-                <td>Pipes <code>Truncar</code> e <code>DescontoPipe</code> + componente de contador com <code>model()</code>.</td>
+                <td><code>frontend/src/app/shared/pipes/*</code></td>
+                <td>Pipes <code>Truncar</code> e <code>DescontoPipe</code>.</td>
                 <td><a href="#fe-bootstrap-core">Bootstrap &amp; Core →</a></td>
               </tr>
 

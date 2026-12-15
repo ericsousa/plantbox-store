@@ -42,10 +42,10 @@ import { Footer } from './core/footer/footer';
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly title = signal('Plantbox Store');
+  protected readonly title = signal('PlantBox');
 }</code></pre>
 
-        <pre><code data-lang="html" data-file="frontend/src/app/app.html">&lt;app-header [titulo]="title()" (textoSobre)="receberSobre($event)"&gt;&lt;/app-header&gt;
+        <pre><code data-lang="html" data-file="frontend/src/app/app.html">&lt;app-header [titulo]="title()"&gt;&lt;/app-header&gt;
 &lt;main class="container"&gt;
   &lt;router-outlet&gt;&lt;/router-outlet&gt; &lt;!-- Aqui o Angular encaixa a tela da rota atual --&gt;
 &lt;/main&gt;
@@ -192,9 +192,9 @@ export class App {
                 <td>Salvar carrinho no <code>localStorage</code>; recarregar <code>Pedidos</code> ao trocar usuário</td>
               </tr>
               <tr>
-                <td><code>input()</code> / <code>output()</code> / <code>model()</code></td>
-                <td>Comunicação entre componente Pai e componente Filho com Signals.</td>
-                <td><code>Header</code> (<code>titulo</code>), <code>CardProduto</code> (<code>produto</code>), <code>QuantidadeControle</code></td>
+                <td><code>input()</code></td>
+                <td>Recebe um valor do componente pai como signal.</td>
+                <td><code>Header</code> (<code>titulo</code>) e <code>CardProduto</code> (<code>produto</code>)</td>
               </tr>
               <tr>
                 <td><code>toSignal(obs$)</code></td>
@@ -282,8 +282,8 @@ this._listaItens.set(this._listaItens().filter((i) =&gt; i.produto.id !== id));
 // ✅ Atualizando no Admin com .update(): recebe a lista anterior e devolve uma nova
 this.produtos.update((lista) =&gt; lista.filter((item) =&gt; item.id !== produto.id));</code></pre>
 
-        <h2>4. Comunicação Pai ↔ Filho: <code>input()</code>, <code>output()</code> e <code>model()</code></h2>
-        <p>Em vez dos decorators antigos <code>@Input()</code> e <code>@Output()</code>, o projeto usa Signal Inputs e Outputs:</p>
+        <h2>4. Como um componente recebe dados com <code>input()</code></h2>
+        <p>O <code>CardProduto</code> recebe o produto do catálogo como um signal obrigatório.</p>
 
         <pre><code data-lang="ts" data-file="frontend/src/app/features/produto/card-produto/card-produto.ts">export class CardProduto {
   carrinhoService = inject(CarrinhoService);
@@ -301,7 +301,7 @@ this.produtos.update((lista) =&gt; lista.filter((item) =&gt; item.id !== produto
 }</code></pre>
 
         <div class="deep-only">
-          <p>No componente <code>Header</code>, o pai <code>App</code> passa o título via <code>[titulo]="title()"</code> e escuta o evento via <code>(textoSobre)="receberSobre($event)"</code>, que no filho são declarados como <code>titulo = input.required&lt;string&gt;()</code> e <code>textoSobre = output&lt;string&gt;()</code>. Já no componente compartilhado <code>QuantidadeControle</code>, <code>contador = model&lt;number&gt;(1)</code> cria um signal bidirecional (two-way binding <code>[(contador)]</code>).</p>
+          <p>No componente <code>Header</code>, o pai <code>App</code> passa o título via <code>[titulo]="title()"</code>. O filho declara esse valor com <code>titulo = input.required&lt;string&gt;()</code>.</p>
         </div>
 
         <h2>5. <code>toSignal()</code>: Conectando HTTP (RxJS) a Signals</h2>

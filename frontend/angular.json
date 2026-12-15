@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "loja-tp1-angular": {
+    "plantbox-store": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -69,10 +69,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "loja-tp1-angular:build:production"
+              "buildTarget": "plantbox-store:build:production"
             },
             "development": {
-              "buildTarget": "loja-tp1-angular:build:development"
+              "buildTarget": "plantbox-store:build:development"
             }
           },
           "defaultConfiguration": "development"

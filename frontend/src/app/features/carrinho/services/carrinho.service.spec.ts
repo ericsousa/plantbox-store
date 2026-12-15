@@ -3,7 +3,8 @@ import { vi } from 'vitest';
 import { CarrinhoService } from './carrinho.service';
 import { Produto } from '../../../model/produto';
 
-const CHAVE_CARRINHO = 'lojatp1_carrinho';
+const CHAVE_CARRINHO = 'plantbox_carrinho';
+const CHAVE_CARRINHO_ANTIGA = 'lojatp1_carrinho';
 
 function criarStorageMemoria(): Storage {
   const dados = new Map<string, string>();
@@ -117,6 +118,28 @@ describe('CarrinhoService', () => {
     TestBed.flushEffects();
     expect(recarregado.itens()).toEqual([]);
     expect(JSON.parse(storage.getItem(CHAVE_CARRINHO) ?? 'null')).toEqual([]);
+  });
+
+  it('migra o carrinho salvo na chave antiga para a chave PlantBox', () => {
+    const itens = [{ produto: plantaEstoque2, quantidade: 2 }];
+    storage.setItem(CHAVE_CARRINHO_ANTIGA, JSON.stringify(itens));
+    const service = TestBed.inject(CarrinhoService);
+    expect(service.itens()).toEqual(itens);
+
+    TestBed.tick();
+    expect(JSON.parse(storage.getItem(CHAVE_CARRINHO) ?? 'null')).toEqual(itens);
+    expect(storage.getItem(CHAVE_CARRINHO_ANTIGA)).toBeNull();
+  });
+
+  it('prioriza o carrinho PlantBox salvo, inclusive quando está vazio', () => {
+    storage.setItem(CHAVE_CARRINHO_ANTIGA, JSON.stringify([{ produto: plantaEstoque2, quantidade: 2 }]));
+    storage.setItem(CHAVE_CARRINHO, '[]');
+    const service = TestBed.inject(CarrinhoService);
+
+    expect(service.itens()).toEqual([]);
+    TestBed.tick();
+    expect(storage.getItem(CHAVE_CARRINHO)).toBe('[]');
+    expect(storage.getItem(CHAVE_CARRINHO_ANTIGA)).toBeNull();
   });
 
   it('ignora localStorage corrompido sem lançar exceção', () => {

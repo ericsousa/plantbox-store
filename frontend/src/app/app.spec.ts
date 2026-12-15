@@ -12,17 +12,18 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('should create the app', () => {
+  it('cria a aplicação', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     expect(app).toBeTruthy();
   });
 
-  it('should render title', async () => {
+  it('exibe a marca PlantBox no link inicial do cabeçalho', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.logo')?.textContent).toContain('PlantBox');
+    const marca = compiled.querySelector('app-header a[href="/"] span');
+    expect(marca?.textContent?.trim()).toBe('PlantBox');
   });
 });

@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "outputDirectory": "dist/loja-tp1-angular/browser",
+  "outputDirectory": "dist/plantbox-store/browser",
   "rewrites": [
     {
       "source": "/(.*)",
