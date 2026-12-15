@@ -1,204 +1,76 @@
-.pedidos-page {
-  max-width: 960px;
-  margin: 24px auto;
-  padding: 0 16px 32px;
-}
-
-.pedidos-header h2 {
-  margin: 0;
-  color: #2e7d32;
-}
-
-.sub {
-  margin: 4px 0 20px;
-  color: #607d8b;
-  font-size: 0.92rem;
-}
-
-.alerta {
-  padding: 12px 14px;
-  border-radius: 8px;
-  margin: 0 0 16px;
-  font-size: 0.92rem;
-}
-
-.alerta.sucesso {
-  background: #e8f5e9;
-  border: 1px solid #a5d6a7;
-  color: #1b5e20;
-}
-
-.estado-card {
-  background: #f6fbf6;
-  border: 1px solid #cfd8dc;
-  border-radius: 10px;
-  padding: 28px 20px;
-  text-align: center;
-  color: #455a64;
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-}
-
-.estado-card p {
-  margin: 0;
-}
-
-.estado-erro {
-  background: #ffebee;
-  border-color: #ef9a9a;
-  color: #b71c1c;
-}
-
-.btn {
-  display: inline-block;
-  padding: 9px 16px;
-  border: 0;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.btn-primario {
-  background: #2f9e41;
-  color: #fff;
-}
-
 .lista-pedidos {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
+/* Cartão de cada pedido */
 .pedido-card {
-  background: #fff;
-  border: 1px solid #dce5de;
-  border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
 }
 
 .pedido-topo {
-  background: #f6fbf6;
-  border-bottom: 1px solid #e0ebe2;
-  padding: 14px 16px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 24px;
+  padding: 10px 20px;
+  background: var(--verde-fundo);
 }
-
-.pedido-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
+.pedido-numero {
+  min-width: 160px;
+  color: var(--texto);
 }
-
-.pedido-meta h3 {
-  margin: 0;
-  color: #1b5e20;
-  font-size: 1.05rem;
-}
-
 .pedido-data {
-  color: #607d8b;
-  font-size: 0.88rem;
-}
-
-.badge-status {
-  background: #e8f5e9;
-  color: #1b5e20;
-  border: 1px solid #a5d6a7;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.pedido-itens {
-  list-style: none;
-  margin: 0;
-  padding: 0 16px;
-}
-
-.pedido-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid #edf2ee;
-}
-
-.pedido-item:last-child {
-  border-bottom: none;
-}
-
-.item-thumb {
-  width: 64px;
-  height: 52px;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #f3f4f6;
-  flex-shrink: 0;
-}
-
-.item-sem-imagem {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.72rem;
-  color: #78909c;
-}
-
-.item-info {
   flex: 1;
-  min-width: 0;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+/* Selo FINALIZADO */
+.badge-status {
+  padding: 4px 22px;
+  background: var(--verde);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+/* Lista de itens em duas colunas: "2x Nome" e valor */
+.pedido-itens {
+  margin: 0;
+  padding: 14px 20px 0;
+  list-style: none;
+}
+.pedido-itens li {
   display: grid;
-  gap: 4px;
-}
-
-.item-nome {
-  color: #263238;
-  font-size: 0.95rem;
-}
-
-.item-detalhe {
-  color: #607d8b;
-  font-size: 0.85rem;
-}
-
-.item-subtotal {
-  font-weight: 700;
-  color: #263238;
-  white-space: nowrap;
-}
-
-.pedido-rodape {
-  background: #fafcfa;
-  border-top: 1px solid #e0ebe2;
-  padding: 12px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 3px 0;
+  font-size: 0.92rem;
 }
 
 .pedido-total {
-  color: #2e7d32;
-  font-size: 1.08rem;
+  margin: 0;
+  padding: 10px 20px 14px;
+  color: var(--verde);
+  font-size: 1.05rem;
+  font-weight: bold;
+  text-align: right;
 }
 
-@media (max-width: 600px) {
-  .pedido-item {
-    flex-wrap: wrap;
-  }
+/* Carregando, vazio ou erro */
+.estado {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+.estado p { margin: 0; }
 
-  .item-subtotal {
-    width: 100%;
-    text-align: right;
-  }
+@media (max-width: 600px) {
+  .pedido-topo { flex-wrap: wrap; gap: 8px; }
+  .pedido-numero { min-width: 0; }
 }
