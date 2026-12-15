@@ -8,18 +8,26 @@ import { Router } from 'express';
 // Grupo de rotas de autenticação (o prefixo /api/auth fica no server.ts)
 export const authRouter = Router();
 
+interface UsuarioDoBanco {
+    id: number;
+    nome: string;
+    email: string;
+    role: 'cliente' | 'admin';
+    senha_hash: string;
+}
+
 // Cria o token (crachá) que o Angular vai enviar nas próximas requisições
 // O token é assinado com o JWT_SECRET: se alguém alterar o conteúdo, a assinatura deixa de valer
-function gerarToken(usuario: any) {
+function gerarToken(usuario: UsuarioDoBanco) {
     return jwt.sign(
         { id: usuario.id, isAdmin: usuario.role === 'admin' },
         process.env.JWT_SECRET!,
-        { expiresIn: '1d' }, // Valido por um dia
-    )
+        { expiresIn: '1d' },
+    );
 }
 
 // Formato do usuário devolvido pela API (nunca devolver a senha)
-function paraJson(usuario: any) {
+function paraJson(usuario: UsuarioDoBanco) {
     return { id: usuario.id, nome: usuario.nome, email: usuario.email, isAdmin: usuario.role === 'admin' };
 }
 
@@ -37,6 +45,12 @@ authRouter.post('/cadastro', async (req, res) => {
         return;
     }
 
+    // Os limites acompanham as colunas VARCHAR da tabela usuarios.
+    if (nomeLimpo.length > 120 || emailNormalizado.length > 180) {
+        res.status(400).json({ erro: 'Use até 120 caracteres no nome e 180 no e-mail' });
+        return;
+    }
+
     // Não permite duas contas com o mesmo e-mail (409 = conflito)
     const existente = await pool.query('select id from usuarios where email = $1', [emailNormalizado]);
     if (existente.rowCount) {
@@ -48,15 +62,15 @@ authRouter.post('/cadastro', async (req, res) => {
 
     // Todo usuário novo é criado como "cliente" (valor padrão da coluna role)
     try {
-        const { rows } = await pool.query(
+        const { rows } = await pool.query<UsuarioDoBanco>(
             'insert into usuarios (nome, email, senha_hash) values ($1, $2, $3) returning *',
             [nomeLimpo, emailNormalizado, senhaHash],
         );
 
         res.status(201).json({ token: gerarToken(rows[0]), usuario: paraJson(rows[0]) });
-    } catch (erro: any) {
+    } catch (erro) {
         // Trata condição de corrida caso dois cadastros com o mesmo e-mail cheguem juntos
-        if (erro?.code === '23505') {
+        if (erro instanceof Error && 'code' in erro && erro.code === '23505') {
             res.status(409).json({ erro: 'Este e-mail já está cadastrado' });
             return;
         }
@@ -76,7 +90,7 @@ authRouter.post('/login', async (req, res) => {
         return;
     }
 
-    const { rows } = await pool.query('select * from usuarios where email = $1', [
+    const { rows } = await pool.query<UsuarioDoBanco>('select * from usuarios where email = $1', [
         emailNormalizado,
     ]);
     const usuario = rows[0];

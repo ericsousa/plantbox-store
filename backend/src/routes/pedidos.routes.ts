@@ -1,124 +1,156 @@
-// Rotas de pedidos: criar pedido e histórico do usuário logado
+// Rotas de pedidos: criação e histórico da conta autenticada.
+import { Router } from 'express';
+import { pool } from '../db';
+import { autenticar } from '../middlewares/auth';
+import { MAX_CENTAVOS, MAX_INT4, precoValido } from '../valores';
 
-import { Router } from "express";
-import{ pool } from "../db"
-import { autenticar } from "../middlewares/auth";
-
-//Grupo de rotas de pedidos (o prefixo /api/pedidos fica no server.ts)
 export const pedidosRouter = Router();
 
-//Formato de uma linha de produtos lida no banco (NUMERIC chega como string)
-type ProdutoDoBanco = {
+interface ProdutoDoBanco {
     id: number;
     nome: string;
-    preco: string;
+    preco: string; // PostgreSQL entrega NUMERIC como texto.
     estoque: number;
 }
 
-// POST /api/pedidos -> Cria o pedido do usuário logado
-pedidosRouter.post('/', autenticar, async (req, res) =>{
-    const usuarioId: number = res.locals.usuario.id; //quem guardou foi o autenticar
-    const itens = req.body?.itens; 
+interface ItemCompra {
+    quantidade: number;
+    precoEsperado?: number;
+}
 
-    //1- Validar o corpo ANTES de abrir a transação (não gasta conexão à toa)
-    if(!Array.isArray(itens) || itens.length === 0){
-        res.status(400).json({erro: 'Envie ao menos um item no pedido'});
+// Mantém compatibilidade com clientes que enviam inteiros como texto.
+function inteiroPositivo(valor: unknown): number | null {
+    if (typeof valor !== 'number' && typeof valor !== 'string') return null;
+    const numero = Number(valor);
+    if (!Number.isInteger(numero) || numero <= 0 || numero > MAX_INT4) return null;
+    return numero;
+}
+
+pedidosRouter.post('/', autenticar, async (req, res) => {
+    const usuarioId: number = res.locals.usuario.id;
+    const itens = req.body?.itens;
+
+    // 1. Validamos o pedido antes de reservar uma conexão do banco.
+    if (!Array.isArray(itens) || itens.length === 0) {
+        res.status(400).json({ erro: 'Envie ao menos um item no pedido' });
         return;
     }
 
-    // Junta itens repetidos: produtoId -> quantidade
-    const MAX_INT4 = 2_147_483_647;
-    const qtdPorProduto = new Map<number, number>();
+    // Cada produto deve ter uma única quantidade total, inclusive se vier repetido.
+    const compra = new Map<number, ItemCompra>();
     for (const item of itens) {
-        const produtoId = typeof item?.produtoId === 'boolean' ? NaN : Number(item?.produtoId);
-        const quantidade = typeof item?.quantidade === 'boolean' ? NaN : Number(item?.quantidade);
-        if (
-            !Number.isInteger(produtoId) ||
-            produtoId <= 0 ||
-            produtoId > MAX_INT4 ||
-            !Number.isInteger(quantidade) ||
-            quantidade <= 0 ||
-            quantidade > MAX_INT4
-        ) {
-            res.status(400).json({
-                erro: 'Item inválido: produtoId e quantidade devem ser inteiros positivos',
-            });
+        const id = inteiroPositivo(item?.produtoId);
+        const quantidade = inteiroPositivo(item?.quantidade);
+        if (id === null || quantidade === null) {
+            res.status(400).json({ erro: 'Item inválido: produtoId e quantidade devem ser inteiros positivos' });
             return;
         }
-        const totalItem = (qtdPorProduto.get(produtoId) ?? 0) + quantidade;
-        if (totalItem > MAX_INT4) {
-            res.status(400).json({
-                erro: 'Quantidade total do item excede o limite permitido',
-            });
+
+        const anterior = compra.get(id);
+        const soma = quantidade + (anterior?.quantidade ?? 0);
+        if (soma > MAX_INT4) {
+            res.status(400).json({ erro: 'Quantidade total do item excede o limite permitido' });
             return;
         }
-        qtdPorProduto.set(produtoId, totalItem); // soma a quantidade se já tiver
+
+        const precoEsperado = item.precoEsperado;
+        if (precoEsperado !== undefined && !precoValido(precoEsperado)) {
+            res.status(400).json({ erro: 'Preço esperado inválido' });
+            return;
+        }
+        if (anterior?.precoEsperado !== undefined && precoEsperado !== undefined && anterior.precoEsperado !== precoEsperado) {
+            res.status(400).json({ erro: 'O mesmo produto foi enviado com preços diferentes' });
+            return;
+        }
+        compra.set(id, { quantidade: soma, precoEsperado: precoEsperado ?? anterior?.precoEsperado });
     }
-    const ids = [...qtdPorProduto.keys()]; // array de ids de produtos sem repetição
 
-    //2- Pegar UMA conexão só para a transação inteira (não pode misturar com outras queries)
+    // 2. A mesma conexão executa todas as consultas da transação.
     const client = await pool.connect();
-    try{
-        await client.query('BEGIN'); // abre a transação
+    try {
+        await client.query('BEGIN');
+        const ids = Array.from(compra.keys());
 
-        //3- Ler preço e estoque do BANCO e travar as linhas (FOR UPDATE) 
+        // FOR UPDATE impede outra venda ou edição dessas linhas até o COMMIT ou ROLLBACK.
+        // Usamos sempre a ordem dos IDs para evitar travas em ordens diferentes.
         const { rows: produtos } = await client.query<ProdutoDoBanco>(
             'SELECT id, nome, preco, estoque FROM produtos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
-            [ids]
+            [ids],
         );
 
-        //4- Algum produto não existe? (ids do pedido que não vieram do banco)
-        if (produtos.length !== ids.length){
-            const encontrados = produtos.map((p) => p.id);
-            const faltando = ids.find((id) => !encontrados.includes(id)); // pega o primeiro que não veio
-            await client.query('ROLLBACK'); // desfaz a transação
+        if (produtos.length !== ids.length) {
+            const encontrados = produtos.map(produto => produto.id);
+            const faltando = ids.find(id => !encontrados.includes(id));
+            await client.query('ROLLBACK');
             res.status(404).json({ erro: 'Produto não encontrado', produtoId: faltando });
             return;
         }
 
-        //5- Validar estoque e calcular o total em CENTAVOS (evita erro de arredondamento)
+        // 3. Conferimos o preço visto pelo cliente, mas só o banco define o valor da venda.
+        // A soma em centavos evita diferenças de arredondamento entre os itens.
         let totalCentavos = 0;
-        for(const p of produtos){
-            const qtd = qtdPorProduto.get(p.id)!; // ! porque já validamos que existe
-            if(p.estoque < qtd){
-                await client.query('ROLLBACK'); // desfaz a transação
-                res.status(409).json({ erro: `Estoque insuficiente de ${p.nome}`, produtoId: p.id, disponivel: p.estoque });
+        for (const produto of produtos) {
+            const item = compra.get(produto.id)!; // A consulta só retorna IDs do mapa.
+            if (produto.estoque < item.quantidade) {
+                await client.query('ROLLBACK');
+                res.status(409).json({
+                    erro: `Estoque insuficiente de ${produto.nome}`,
+                    produtoId: produto.id,
+                    disponivel: produto.estoque,
+                });
                 return;
             }
-            totalCentavos += Math.round(parseFloat(p.preco) * 100) * qtd; // converte para centavos e soma
+
+            const precoAtual = Number(produto.preco);
+            const centavos = Math.round(precoAtual * 100);
+            if (item.precoEsperado !== undefined && Math.round(item.precoEsperado * 100) !== centavos) {
+                await client.query('ROLLBACK');
+                res.status(409).json({
+                    erro: `O preço de ${produto.nome} mudou. Confira o carrinho e confirme novamente.`,
+                    codigo: 'PRECO_ALTERADO',
+                    produtoId: produto.id,
+                    precoAtual,
+                });
+                return;
+            }
+
+            totalCentavos += centavos * item.quantidade;
+            if (totalCentavos > MAX_CENTAVOS) {
+                await client.query('ROLLBACK');
+                res.status(400).json({ erro: 'O total do pedido excede o limite permitido' });
+                return;
+            }
         }
-        const total = totalCentavos / 100; // volta para reais
-        
-        //6- Gravar o pedido (Status fica 'FINALIZADO', o padrão da coluna)
-        const { rows: [pedido] } = await client.query<{ id: number; status: string; criado_em: Date}>(
+        const total = totalCentavos / 100;
+
+        // 4. O preço unitário fica registrado mesmo que o catálogo mude depois.
+        const { rows } = await client.query(
             'INSERT INTO pedidos (usuario_id, total) VALUES ($1, $2) RETURNING id, status, criado_em',
             [usuarioId, total],
         );
-
-        //7- Gravar cada item com o preço do momento e baixar o estoque
-        for (const p of produtos) {
-            const qtd = qtdPorProduto.get(p.id)!;
+        const pedido = rows[0];
+        for (const produto of produtos) {
+            const quantidade = compra.get(produto.id)!.quantidade;
             await client.query(
-                'INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES ($1, $2, $3, $4)', // $1 = pedido.id, $2 = p.id, $3 = qtd, $4 = p.preco
-                [pedido.id, p.id, qtd, p.preco],
+                'INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES ($1, $2, $3, $4)',
+                [pedido.id, produto.id, quantidade, produto.preco],
             );
-            await client.query('UPDATE produtos SET estoque = estoque - $1 WHERE id = $2', [qtd, p.id]); // baixa o estoque
+            await client.query('UPDATE produtos SET estoque = estoque - $1 WHERE id = $2', [quantidade, produto.id]);
         }
 
-        // 8- Confirmar: só aqui tudo passa a valer de fato no banco (commit)
+        // 5. Pedido e baixa de estoque são confirmados juntos.
         await client.query('COMMIT');
         res.status(201).json({ id: pedido.id, total, status: pedido.status, criadoEm: pedido.criado_em });
-
     } catch (erro) {
-        await client.query('ROLLBACK').catch(() => {}); // qualquer erro volta tudo atrás
-        throw erro; // cai no catch do express e retorna 500
+        // Mantém o erro original para o tratador do Express, mesmo se a conexão tiver caído.
+        await client.query('ROLLBACK').catch(() => {});
+        throw erro;
     } finally {
-        client.release(); // devolve a conexão para o pool SEMPRE, inclusive depois do return;
+        client.release();
     }
 });
 
-// Histórico do usuário com os itens agrupados em cada pedido
-//::float -> o PostgreSQL devolve numeric como texto(String); aqui vira número 
+// O histórico mostra nome e imagem atuais, mas preço e total da data da compra.
 const SQL_MEUS_PEDIDOS = `
     SELECT p.id, p.total::float AS total, p.status, p.criado_em AS "criadoEm",
            json_agg(json_build_object(
