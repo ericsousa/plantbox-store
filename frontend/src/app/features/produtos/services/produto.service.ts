@@ -1,43 +1,41 @@
-import { inject, Injectable } from '@angular/core';
-import { LoggerService } from '../../../core/services/logger/logger.service';
-import { Produto, ProdutoMapper } from '../../../model/produto';
-import { catchError, map, Observable, of, throwError } from 'rxjs';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { catchError, Observable, of, throwError } from 'rxjs';
 import { API_URL } from '../../../core/config/api';
+import { DadosProduto, Produto } from '../../../model/produto';
 
-@Injectable({
-  providedIn: 'root',
-})
+/** Um único contrato atende a vitrine e a administração. A API verifica as permissões. */
+@Injectable({ providedIn: 'root' })
 export class ProdutoService {
-  private logger = inject(LoggerService);
   private http = inject(HttpClient);
-  private apiUrl = `${API_URL}/produtos`;
+  private url = API_URL + '/produtos';
 
   listar(): Observable<Produto[]> {
-    this.logger.info('[PRODUTO SERVICE] - Retornando lista de produtos');
-    return this.http.get<any[]>(this.apiUrl).pipe(
-      map((lista) => lista.map((prod) => ProdutoMapper.fromJson(prod))),
-      catchError((erro) => {
-        this.logger.error('[PRODUTO SERVICE] - Erro ao listar produtos');
+    // Uma falha de rede deve chegar à tela como erro, sem virar um catálogo vazio.
+    return this.http.get<Produto[]>(this.url);
+  }
+
+  buscarPorId(id: number): Observable<Produto | undefined> {
+    if (!Number.isInteger(id) || id <= 0) return of(undefined);
+
+    return this.http.get<Produto>(this.url + '/' + id).pipe(
+      catchError((erro: HttpErrorResponse) => {
+        if (erro.status === 404 || erro.status === 400) return of(undefined);
         return throwError(() => erro);
       }),
     );
   }
 
-  getByID(id: number): Observable<Produto | undefined> {
-    if (!Number.isInteger(id) || id <= 0) {
-      return of(undefined);
-    }
+  criar(dados: DadosProduto): Observable<Produto> {
+    return this.http.post<Produto>(this.url, dados);
+  }
 
-    return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
-      map((prod) => ProdutoMapper.fromJson(prod)),
-      catchError((erro: unknown) => {
-        if (erro instanceof HttpErrorResponse && (erro.status === 404 || erro.status === 400)) {
-          return of(undefined);
-        }
-        this.logger.error('[PRODUTO SERVICE] - Erro ao buscar produto por ID');
-        return throwError(() => erro);
-      }),
-    );
+  atualizar(id: number, dados: DadosProduto, estoqueEsperado: number): Observable<Produto> {
+    // A API compara o estoque visto ao abrir o formulário com o atual antes de salvar.
+    return this.http.put<Produto>(this.url + '/' + id, { ...dados, estoqueEsperado });
+  }
+
+  excluir(id: number): Observable<void> {
+    return this.http.delete<void>(this.url + '/' + id);
   }
 }

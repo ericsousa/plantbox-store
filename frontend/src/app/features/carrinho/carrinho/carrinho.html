@@ -1,102 +1,71 @@
-<section class="carrinho">
-    <h2>Meu carrinho</h2>
+<h1>Meu carrinho</h1>
+@if (produtos().length) {
+  <p class="introducao">Confira as quantidades antes de finalizar o pedido.</p>
+}
 
-    @if (erroCheckout()) {
-        <p class="alerta erro" role="alert">{{ erroCheckout() }}</p>
+@if (erroCheckout()) {
+  <p class="alerta erro" role="alert">{{ erroCheckout() }}</p>
+}
+@if (avisos().length) {
+  <div class="alerta suave" role="status">
+    @for (aviso of avisos(); track $index) {
+      <p>{{ aviso }}</p>
     }
+  </div>
+}
 
-    @if (produtos().length === 0) {
-        <div class="vazio">
-            <p>Seu carrinho está vazio.</p>
-            <button type="button" class="btn btn-primario" (click)="continuarComprando()">Continuar comprando</button>
-        </div>
-    } @else {
-        <div class="layout">
-            <!-- Tabela de itens -->
-            <div class="tabela-wrapper">
-                <table class="tabela">
-                    <thead>
-                        <tr>
-                            <th>Produto</th>
-                            <th class="num">Preço</th>
-                            <th class="centro">Quantidade</th>
-                            <th class="num">Subtotal</th>
-                            <th class="centro">Remover</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (item of produtos(); track item.produto.id) {
-                            <tr>
-                                <td>
-                                    <div class="produto">
-                                        <div class="thumb">
-                                            <img [src]="item.produto.imageUrl" [alt]="item.produto.nome"/>
-                                        </div>
-                                        <strong>{{ item.produto.nome }}</strong>
-                                    </div>
-                                </td>
-                                <td class="num">{{ item.produto.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</td>
-                                <td class="centro">
-                                    <input
-                                        class="qtd"
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        aria-label="Quantidade"
-                                        [max]="item.produto.estoque"
-                                        [value]="item.quantidade"
-                                        [disabled]="finalizando()"
-                                        (input)="atualizar(item.produto.id, $event)"
-                                        (blur)="restaurarInputSeVazio(item.produto.id, $event)"
-                                    />
-                                </td>
-                                <td class="num subtotal">
-                                    {{ (item.produto.preco * item.quantidade) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                                </td>
-                                <td class="centro">
-                                    <button
-                                        type="button"
-                                        class="btn btn-perigo btn-pequeno"
-                                        [disabled]="finalizando()"
-                                        (click)="remover(item.produto.id)"
-                                    >
-                                        Remover
-                                    </button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
+@if (!produtos().length) {
+  <div class="painel suave estado vazio">
+    <app-imagem-produto nome="Suculenta" imagemUrl="Imagens/produtos/suculenta.svg" />
+    <h2>Seu carrinho está vazio.</h2>
+    <a class="btn btn-primario" routerLink="/produtos">Continuar comprando</a>
+  </div>
+} @else {
+  <!-- O resumo fica ao lado dos produtos e passa para baixo em telas estreitas. -->
+  <div class="layout">
+    <ul class="painel itens" aria-label="Itens do carrinho">
+      @for (item of produtos(); track item.produto.id) {
+        <li>
+          <app-imagem-produto [nome]="item.produto.nome" [imagemUrl]="item.produto.imagemUrl" />
+          <div class="produto">
+            <strong>{{ item.produto.nome }}</strong>
+            <p>{{ item.produto.preco | currency:'BRL' }} cada</p>
+            <button type="button" class="link remover" [disabled]="ocupado()"
+              [attr.aria-label]="'Remover ' + item.produto.nome"
+              (click)="remover(item.produto.id)">Remover</button>
+          </div>
+          <label>
+            Qtd.
+            <input #campo type="number" min="1" [max]="item.produto.estoque"
+              [attr.aria-label]="'Quantidade de ' + item.produto.nome"
+              [value]="item.quantidade" [disabled]="ocupado()"
+              (input)="atualizar(item, campo)" (blur)="campo.value = item.quantidade.toString()" />
+          </label>
+          <strong class="subtotal">{{ item.quantidade * item.produto.preco | currency:'BRL' }}</strong>
+        </li>
+      }
+    </ul>
 
-            <!-- Resumo do pedido -->
-            <aside>
-                <div class="painel resumo">
-                    <h3>Resumo do pedido</h3>
-                    <p class="itens">Itens: {{ qtdProd() }}</p>
-                    <div class="total">
-                        <span>Total</span>
-                        <strong>{{ total() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
-                    </div>
-                    <button
-                        type="button"
-                        class="btn btn-primario btn-largo"
-                        [disabled]="finalizando()"
-                        (click)="checkout()"
-                    >
-                        {{ finalizando() ? 'Finalizando...' : 'Finalizar pedido' }}
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-neutro btn-largo"
-                        [disabled]="finalizando()"
-                        (click)="limpar()"
-                    >
-                        Limpar carrinho
-                    </button>
-                </div>
-                <p class="nota">Ao finalizar, o pedido é registrado com status FINALIZADO.</p>
-            </aside>
-        </div>
-    }
-</section>
+    <aside class="painel suave resumo" aria-label="Resumo do pedido">
+      <h2>Resumo do pedido</h2>
+      <div class="linha">Itens <span>{{ qtdProd() }}</span></div>
+      <div class="linha total" aria-live="polite">Total <strong>{{ total() | currency:'BRL' }}</strong></div>
+
+      @if (falhaConsulta()) {
+        <p class="alerta erro" role="alert">Não foi possível conferir os preços e o estoque.</p>
+        <button type="button" class="btn btn-contorno btn-largo" (click)="conferirProdutos()">
+          Tentar novamente
+        </button>
+      } @else {
+        <button type="button" class="btn btn-primario btn-largo" [disabled]="ocupado()" (click)="checkout()">
+          @if (verificando()) { Conferindo itens... }
+          @else if (finalizando()) { Finalizando... }
+          @else { Finalizar pedido }
+        </button>
+      }
+      <button type="button" class="link limpar" [disabled]="ocupado()" (click)="limpar()">
+        Limpar carrinho
+      </button>
+    </aside>
+  </div>
+}

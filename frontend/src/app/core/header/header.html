@@ -1,23 +1,69 @@
 <header class="header">
-    <!-- Logo: leva para a página inicial -->
-    <a class="logo" routerLink="/">
-        <img src="Imagens/Plantbox-Transparent.png" alt="Logo PlantBox"/>
-        <span>{{ titulo() }}</span>
+  <!-- Marca à esquerda: leva para a página inicial -->
+  <a class="marca" routerLink="/" (click)="fecharMenu()">
+    <img src="Imagens/marca.svg" alt="" aria-hidden="true" />
+    <span>{{ titulo() }}</span>
+  </a>
+
+  <!-- Navegação central (visível no desktop) -->
+  <nav class="nav-principal" aria-label="Navegação principal">
+    <a routerLink="/produtos" routerLinkActive="ativo">Plantas</a>
+    <button type="button" (click)="aoAbrirCuidados()">Cuidados</button>
+    <button type="button" (click)="aoAbrirSobre()">Sobre nós</button>
+  </nav>
+
+  <!-- Ações à direita: sessão, carrinho e botão do menu mobile -->
+  <div class="ferramentas">
+    <div class="sessao">
+      @if (auth.logado()) {
+        <a routerLink="/pedidos" routerLinkActive="ativo">Meus pedidos</a>
+        <button type="button" (click)="sair()">Sair</button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="ativo">Entrar</a>
+      }
+    </div>
+
+    <a
+      class="link-carrinho"
+      routerLink="/carrinho"
+      routerLinkActive="ativo"
+      aria-label="Carrinho"
+      (click)="fecharMenu()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16l1 14H3L4 7Zm5 2V5a3 3 0 0 1 6 0v4" />
+      </svg>
+      <span class="contador" aria-live="polite">{{ qtdCarrinho() }}</span>
     </a>
 
-    <!-- routerLinkActive coloca a classe "ativo" no link da tela atual -->
-    <nav>
-        <a routerLink="/produtos" routerLinkActive="ativo">Produtos</a>
-        <a routerLink="/carrinho" routerLinkActive="ativo">Carrinho ({{ qtdCarrinho() }})</a>
-
-        @if (auth.logado()) {
-            <a routerLink="/pedidos" routerLinkActive="ativo">Meus Pedidos</a>
-            @if (auth.ehAdmin()) {
-                <a routerLink="/admin" routerLinkActive="ativo">Admin</a>
-            }
-            <a href="javascript:void(0)" (click)="sair()">Sair</a>
-        } @else {
-            <a routerLink="/login" routerLinkActive="ativo">Entrar</a>
-        }
-    </nav>
+    <button
+      type="button"
+      class="btn-menu"
+      aria-label="Menu"
+      aria-controls="menu-mobile"
+      [attr.aria-expanded]="menuAberto()"
+      (click)="alternarMenu()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6h18M3 12h18M3 18h18" />
+      </svg>
+    </button>
+  </div>
 </header>
+
+<!-- Menu exibido em telas pequenas quando o botão hamburger está aberto -->
+@if (menuAberto()) {
+  <nav id="menu-mobile" class="menu-mobile" aria-label="Menu mobile">
+    <a routerLink="/produtos" routerLinkActive="ativo" (click)="fecharMenu()">Plantas</a>
+
+    @if (auth.logado()) {
+      <a routerLink="/pedidos" routerLinkActive="ativo" (click)="fecharMenu()">Meus pedidos</a>
+      <button type="button" (click)="sair()">Sair</button>
+    } @else {
+      <a routerLink="/login" routerLinkActive="ativo" (click)="fecharMenu()">Entrar</a>
+    }
+
+    <button type="button" (click)="aoAbrirCuidados()">Cuidados</button>
+    <button type="button" (click)="aoAbrirSobre()">Sobre nós</button>
+  </nav>
+}

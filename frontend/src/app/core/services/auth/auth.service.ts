@@ -63,11 +63,13 @@ export class AuthService {
       .pipe(tap((resp) => this._salvarSessao(resp)));
   }
 
-  sair(): void {
+  sair(expirada = false): void {
     this._token.set(null);
     this._usuario.set(null);
     this._limparArmazenamento();
-    this.router.navigate(['/login']);
+    // Só avisa sobre expiração quando o servidor recusou uma sessão ativa.
+    const queryParams = expirada ? { expirada: 1 } : {};
+    this.router.navigate(['/login'], { queryParams });
   }
 
   private _salvarSessao(resp: RespostaAuth): void {

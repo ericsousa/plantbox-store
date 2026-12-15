@@ -1,0 +1,144 @@
+/* Card minimalista no estilo visual V3 */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.foto {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.32;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg-foto, #e8eee2);
+  text-decoration: none;
+}
+
+.foto app-imagem-produto {
+  width: 88%;
+  height: 85%;
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  filter: drop-shadow(0 6px 3px #42331c10);
+  transition: transform 0.35s ease;
+}
+
+.foto:hover app-imagem-produto {
+  transform: scale(1.04);
+}
+
+.titulo {
+  margin: 14px 0 8px;
+  font-size: clamp(0.95rem, 1.35vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  color: var(--texto);
+}
+
+.titulo a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titulo a:hover {
+  color: var(--verde);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Mantém preço e botão sempre alinhados na base, mesmo com nomes de tamanhos diferentes */
+.linha-preco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.preco {
+  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
+  font-weight: 600;
+  color: var(--verde);
+}
+
+.estoque {
+  font-size: clamp(0.75rem, 0.95vw, 0.88rem);
+  color: var(--texto-suave);
+}
+
+/* Botão estilo pílula V3 com contorno suave */
+.btn-comprar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #b8c7b9;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto);
+  font-family: inherit;
+  font-size: clamp(0.78rem, 1vw, 0.92rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-comprar:hover:not(:disabled) {
+  border-color: var(--verde);
+  background: var(--verde);
+  color: #fff;
+}
+
+.btn-comprar:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.btn-comprar.adicionado {
+  border-color: #b8c7b9;
+  background: #e0ebd8;
+  color: var(--verde);
+  opacity: 1;
+}
+
+.btn-comprar svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 640px) {
+  .foto {
+    aspect-ratio: 1;
+  }
+
+  .btn-comprar {
+    gap: 4px;
+    padding: 9px 8px;
+    font-size: 0.78rem;
+  }
+
+  .btn-comprar svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 390px) {
+  .btn-comprar svg {
+    display: none;
+  }
+}

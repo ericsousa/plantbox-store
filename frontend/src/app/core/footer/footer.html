@@ -1,3 +1,11 @@
-<footer>
-    <p>&copy; 2026 Plantbox-Store. Todos os direitos reservados.</p>
+<footer class="rodape">
+  <strong>&copy; 2026 PlantBox</strong>
+
+  <button type="button" (click)="abrirCuidados.emit()">Guia de cuidados</button>
+  <button type="button" (click)="abrirSobre.emit()">Sobre nós</button>
+
+  <!-- Acesso administrativo visível apenas no rodapé para usuários administradores -->
+  @if (auth.ehAdmin()) {
+    <a class="btn-admin" routerLink="/admin">Admin</a>
+  }
 </footer>

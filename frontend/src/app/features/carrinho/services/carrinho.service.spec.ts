@@ -6,6 +6,7 @@ import { Produto } from '../../../model/produto';
 const CHAVE_CARRINHO = 'plantbox_carrinho';
 const CHAVE_CARRINHO_ANTIGA = 'lojatp1_carrinho';
 
+// Armazenamento em memória para isolar o localStorage em cada teste
 function criarStorageMemoria(): Storage {
   const dados = new Map<string, string>();
   return {
@@ -28,8 +29,7 @@ const plantaEstoque2: Produto = {
   id: 1,
   nome: 'Samambaia',
   preco: 50,
-  descricao: '',
-  imageUrl: '/img/samambaia.jpg',
+  imagemUrl: '/img/samambaia.jpg',
   estoque: 2,
 };
 
@@ -37,9 +37,16 @@ const plantaEsgotada: Produto = {
   id: 2,
   nome: 'Cacto Raro',
   preco: 35,
-  descricao: '',
-  imageUrl: '/img/cacto.jpg',
+  imagemUrl: '/img/cacto.jpg',
   estoque: 0,
+};
+
+const plantaDecimal: Produto = {
+  id: 3,
+  nome: 'Suculenta Mini',
+  preco: 29.9,
+  imagemUrl: '/img/suculenta.jpg',
+  estoque: 5,
 };
 
 describe('CarrinhoService', () => {
@@ -60,7 +67,7 @@ describe('CarrinhoService', () => {
 
     service.adicionar(plantaEstoque2, 1);
     service.adicionar(plantaEstoque2, 1);
-    service.adicionar(plantaEstoque2, 1); // 3º clique não deve passar de 2
+    service.adicionar(plantaEstoque2, 1); // 3º clique não deve ultrapassar o estoque (2)
     TestBed.flushEffects();
 
     expect(service.itens().length).toBe(1);
@@ -71,6 +78,23 @@ describe('CarrinhoService', () => {
     expect(Array.isArray(salvo)).toBe(true);
     expect(salvo[0].quantidade).toBe(2);
     expect(salvo[0].produto.id).toBe(1);
+  });
+
+  it('calcula valorTotal em centavos sem erro de ponto flutuante', () => {
+    const service = TestBed.inject(CarrinhoService);
+    const produtoCentavos: Produto = {
+      id: 4,
+      nome: 'Semente',
+      preco: 0.1,
+      imagemUrl: '',
+      estoque: 10,
+    };
+
+    // Em ponto flutuante puro, 29.9 * 3 dá 89.69999999999999 e 0.1 * 3 dá 0.30000000000000004
+    service.adicionar(plantaDecimal, 3);
+    service.adicionar(produtoCentavos, 3);
+
+    expect(service.valorTotal()).toBe(90);
   });
 
   it('rejeita produto esgotado e quantidades inválidas', () => {
@@ -120,19 +144,47 @@ describe('CarrinhoService', () => {
     expect(JSON.parse(storage.getItem(CHAVE_CARRINHO) ?? 'null')).toEqual([]);
   });
 
-  it('migra o carrinho salvo na chave antiga para a chave PlantBox', () => {
-    const itens = [{ produto: plantaEstoque2, quantidade: 2 }];
-    storage.setItem(CHAVE_CARRINHO_ANTIGA, JSON.stringify(itens));
+  it('migra o carrinho salvo na chave antiga e o campo antigo imageUrl para o formato atual', () => {
+    const itensAntigos = [
+      {
+        produto: {
+          id: 1,
+          nome: 'Samambaia',
+          preco: 50,
+          imageUrl: '/img/samambaia-antiga.jpg',
+          estoque: 2,
+        },
+        quantidade: 2,
+      },
+    ];
+    storage.setItem(CHAVE_CARRINHO_ANTIGA, JSON.stringify(itensAntigos));
+
     const service = TestBed.inject(CarrinhoService);
-    expect(service.itens()).toEqual(itens);
+    const esperado = [
+      {
+        produto: {
+          id: 1,
+          nome: 'Samambaia',
+          preco: 50,
+          imagemUrl: '/img/samambaia-antiga.jpg',
+          estoque: 2,
+        },
+        quantidade: 2,
+      },
+    ];
+
+    expect(service.itens()).toEqual(esperado);
 
     TestBed.tick();
-    expect(JSON.parse(storage.getItem(CHAVE_CARRINHO) ?? 'null')).toEqual(itens);
+    expect(JSON.parse(storage.getItem(CHAVE_CARRINHO) ?? 'null')).toEqual(esperado);
     expect(storage.getItem(CHAVE_CARRINHO_ANTIGA)).toBeNull();
   });
 
   it('prioriza o carrinho PlantBox salvo, inclusive quando está vazio', () => {
-    storage.setItem(CHAVE_CARRINHO_ANTIGA, JSON.stringify([{ produto: plantaEstoque2, quantidade: 2 }]));
+    storage.setItem(
+      CHAVE_CARRINHO_ANTIGA,
+      JSON.stringify([{ produto: plantaEstoque2, quantidade: 2 }]),
+    );
     storage.setItem(CHAVE_CARRINHO, '[]');
     const service = TestBed.inject(CarrinhoService);
 
@@ -152,5 +204,65 @@ describe('CarrinhoService', () => {
     TestBed.configureTestingModule({});
     const service2 = TestBed.inject(CarrinhoService);
     expect(service2.itens()).toEqual([]);
+  });
+
+  it('sincronizar remove produto excluído ou esgotado do catálogo e retorna aviso', () => {
+    const service = TestBed.inject(CarrinhoService);
+    service.adicionar(plantaEstoque2, 1);
+    service.adicionar(plantaDecimal, 2);
+
+    // Catálogo sem a Samambaia (removida) e com a Suculenta Mini zerada (esgotada)
+    const avisos = service.sincronizar([
+      { ...plantaDecimal, estoque: 0 },
+    ]);
+
+    expect(service.itens()).toEqual([]);
+    expect(avisos).toEqual([
+      'Samambaia ficou indisponível e saiu do carrinho.',
+      'Suculenta Mini ficou indisponível e saiu do carrinho.',
+    ]);
+  });
+
+  it('sincronizar atualiza preço alterado e gera aviso para o cliente', () => {
+    const service = TestBed.inject(CarrinhoService);
+    service.adicionar(plantaEstoque2, 2);
+
+    const avisos = service.sincronizar([
+      { ...plantaEstoque2, preco: 65 },
+    ]);
+
+    expect(service.itens().length).toBe(1);
+    expect(service.itens()[0].produto.preco).toBe(65);
+    expect(service.valorTotal()).toBe(130);
+    expect(avisos).toEqual([
+      'O preço de Samambaia mudou. Confira o novo total antes de finalizar.',
+    ]);
+  });
+
+  it('sincronizar reduz quantidade quando o estoque no catálogo diminuiu', () => {
+    const service = TestBed.inject(CarrinhoService);
+    service.adicionar(plantaDecimal, 4);
+
+    const avisos = service.sincronizar([
+      { ...plantaDecimal, estoque: 2 },
+    ]);
+
+    expect(service.itens().length).toBe(1);
+    expect(service.itens()[0].quantidade).toBe(2);
+    expect(service.itens()[0].produto.estoque).toBe(2);
+    expect(avisos).toEqual([
+      'Suculenta Mini: quantidade ajustada para 2 por falta de estoque.',
+    ]);
+  });
+
+  it('sincronizar mantém o carrinho sem avisos quando preço e estoque não mudaram', () => {
+    const service = TestBed.inject(CarrinhoService);
+    service.adicionar(plantaEstoque2, 2);
+
+    const avisos = service.sincronizar([plantaEstoque2]);
+
+    expect(avisos).toEqual([]);
+    expect(service.qtdItens()).toBe(2);
+    expect(service.valorTotal()).toBe(100);
   });
 });

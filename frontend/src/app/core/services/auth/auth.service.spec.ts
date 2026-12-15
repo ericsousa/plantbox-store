@@ -1,9 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { API_URL } from '../../config/api';
 import { AuthService } from './auth.service';
 
 @Component({ template: '' })
@@ -30,6 +31,22 @@ function criarStorageMemoria(): Storage {
 describe('AuthService', () => {
   let storage: Storage;
 
+  function configurar(): { service: AuthService; httpMock: HttpTestingController; router: Router } {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'login', component: RotaDummy }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    return {
+      service: TestBed.inject(AuthService),
+      httpMock: TestBed.inject(HttpTestingController),
+      router: TestBed.inject(Router),
+    };
+  }
+
   beforeEach(() => {
     storage = criarStorageMemoria();
     vi.stubGlobal('localStorage', storage);
@@ -46,37 +63,78 @@ describe('AuthService', () => {
       JSON.stringify({ id: 1, nome: 'Admin', email: 'a@b.com', admin: true }),
     );
 
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([{ path: 'login', component: RotaDummy }]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
-    });
-
-    const service = TestBed.inject(AuthService);
+    const { service } = configurar();
     expect(service.logado()).toBe(false);
     expect(service.ehAdmin()).toBe(false);
     expect(storage.getItem('plantbox_token')).toBeNull();
     expect(storage.getItem('plantbox_usuario')).toBeNull();
   });
 
-  it('reconhece admin válido armazenado no localStorage e limpa tudo em sair()', () => {
+  it('descarta sessão com JSON inválido no localStorage', () => {
+    storage.setItem('plantbox_token', 'token-invalido');
+    storage.setItem('plantbox_usuario', '{json-quebrado');
+
+    const { service } = configurar();
+    expect(service.logado()).toBe(false);
+    expect(service.token()).toBeNull();
+    expect(storage.getItem('plantbox_token')).toBeNull();
+  });
+
+  it('realiza login via POST /api/auth/login e salva token e usuário', () => {
+    const { service, httpMock } = configurar();
+    const resposta = {
+      token: 'jwt-login',
+      usuario: { id: 3, nome: 'Eric', email: 'eric@plantbox.com', isAdmin: false },
+    };
+
+    service.login('eric@plantbox.com', '123456').subscribe();
+
+    const req = httpMock.expectOne(`${API_URL}/auth/login`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'eric@plantbox.com', senha: '123456' });
+    req.flush(resposta);
+
+    expect(service.logado()).toBe(true);
+    expect(service.ehAdmin()).toBe(false);
+    expect(service.token()).toBe('jwt-login');
+    expect(service.usuario()).toEqual(resposta.usuario);
+    expect(storage.getItem('plantbox_token')).toBe('jwt-login');
+    httpMock.verify();
+  });
+
+  it('realiza cadastro via POST /api/auth/cadastro e autentica automaticamente', () => {
+    const { service, httpMock } = configurar();
+    const resposta = {
+      token: 'jwt-cadastro',
+      usuario: { id: 4, nome: 'Carol', email: 'carol@plantbox.com', isAdmin: false },
+    };
+
+    service.cadastrar('Carol', 'carol@plantbox.com', 'senha123').subscribe();
+
+    const req = httpMock.expectOne(`${API_URL}/auth/cadastro`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      nome: 'Carol',
+      email: 'carol@plantbox.com',
+      senha: 'senha123',
+    });
+    req.flush(resposta);
+
+    expect(service.logado()).toBe(true);
+    expect(service.usuario()?.nome).toBe('Carol');
+    httpMock.verify();
+  });
+
+  it('reconhece admin armazenado e navega em sair() diferenciando expiração', () => {
     storage.setItem('plantbox_token', 'token-admin');
     storage.setItem(
       'plantbox_usuario',
       JSON.stringify({ id: 1, nome: 'Admin', email: 'a@b.com', isAdmin: true }),
     );
 
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([{ path: 'login', component: RotaDummy }]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
-    });
+    const { service, router } = configurar();
+    const spyNavigate = vi.spyOn(router, 'navigate');
 
-    const service = TestBed.inject(AuthService);
     expect(service.logado()).toBe(true);
     expect(service.ehAdmin()).toBe(true);
 
@@ -85,5 +143,9 @@ describe('AuthService', () => {
     expect(service.ehAdmin()).toBe(false);
     expect(storage.getItem('plantbox_token')).toBeNull();
     expect(storage.getItem('plantbox_usuario')).toBeNull();
+    expect(spyNavigate).toHaveBeenCalledWith(['/login'], { queryParams: {} });
+
+    service.sair(true);
+    expect(spyNavigate).toHaveBeenCalledWith(['/login'], { queryParams: { expirada: 1 } });
   });
 });

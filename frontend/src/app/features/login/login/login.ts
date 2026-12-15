@@ -1,8 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth/auth.service';
 
+// Os dois formulários têm validações independentes e usam o mesmo serviço de sessão.
 @Component({
   selector: 'app-login',
   imports: [FormsModule],
@@ -12,43 +13,65 @@ import { AuthService } from '../../../core/services/auth/auth.service';
 export class Login {
   private auth = inject(AuthService);
   private router = inject(Router);
+  private rota = inject(ActivatedRoute);
 
   dadosLogin = { email: '', senha: '' };
   dadosCadastro = { nome: '', email: '', senha: '' };
-
   erroLogin = signal('');
   erroCadastro = signal('');
 
-  entrar(form: NgForm): void {
-    if (form.invalid) return;
-    const email = this.dadosLogin.email.trim();
-    const senha = this.dadosLogin.senha;
-    if (!email || !senha) {
-      this.erroLogin.set('Informe e-mail e senha.');
-      return;
-    }
+  // Evita que dois pedidos de autenticação concorram pela mesma sessão.
+  enviando = signal<'login' | 'cadastro' | null>(null);
 
+  get sessaoExpirada(): boolean {
+    return this.rota.snapshot.queryParamMap.get('expirada') === '1';
+  }
+
+  get voltarAoCarrinho(): boolean {
+    return this.rota.snapshot.queryParamMap.get('retorno') === 'carrinho';
+  }
+
+  entrar(form: NgForm): void {
+    if (this.enviando()) return;
     this.erroLogin.set('');
-    this.auth.login(email, senha).subscribe({
-      next: () => this.router.navigate(['/produtos']),
-      error: (e) => this.erroLogin.set(e.error?.erro ?? 'Não foi possível entrar.'),
+    if (form.invalid) return;
+
+    this.enviando.set('login');
+    this.auth.login(this.dadosLogin.email.trim(), this.dadosLogin.senha).subscribe({
+      next: () => this.continuar(),
+      error: (resposta) => {
+        this.erroLogin.set(resposta.error?.erro ?? 'Não foi possível entrar. Tente novamente.');
+        this.enviando.set(null);
+      },
     });
   }
 
   cadastrar(form: NgForm): void {
+    if (this.enviando()) return;
+    this.erroCadastro.set('');
     if (form.invalid) return;
+
     const nome = this.dadosCadastro.nome.trim();
     const email = this.dadosCadastro.email.trim();
     const senha = this.dadosCadastro.senha;
-    if (!nome || !email || !senha.trim()) {
-      this.erroCadastro.set('Preencha nome, e-mail e senha.');
+    if (nome.length < 2 || !senha.trim()) {
+      this.erroCadastro.set('Confira seu nome e senha. Os campos não podem ter apenas espaços.');
       return;
     }
 
-    this.erroCadastro.set('');
+    this.enviando.set('cadastro');
     this.auth.cadastrar(nome, email, senha).subscribe({
-      next: () => this.router.navigate(['/produtos']),
-      error: (e) => this.erroCadastro.set(e.error?.erro ?? 'Não foi possível cadastrar.'),
+      next: () => this.continuar(),
+      error: (resposta) => {
+        this.erroCadastro.set(resposta.error?.erro ?? 'Não foi possível criar a conta. Tente novamente.');
+        this.enviando.set(null);
+      },
     });
+  }
+
+  private continuar(): void {
+    // Só aceitamos dois destinos conhecidos. O cliente ainda precisa confirmar a compra.
+    const destino = this.voltarAoCarrinho ? '/carrinho' : '/produtos';
+    this.router.navigate([destino]);
   }
 }

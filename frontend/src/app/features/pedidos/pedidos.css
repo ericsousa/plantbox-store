@@ -1,81 +1,139 @@
+.introducao {
+  margin: 8px 0 clamp(22px, 3vw, 40px);
+  color: var(--texto-suave);
+}
+
+/* Estado vazio e mensagens de carregamento/erro */
+.estado {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.estado p {
+  margin: 0;
+}
+
+.vazio {
+  margin-top: 24px;
+}
+
+.vazio app-imagem-produto {
+  width: 125px;
+  height: 120px;
+  margin: 0 auto 6px;
+}
+
+.vazio h2 {
+  margin: 0 0 8px;
+}
+
+/* Lista de cartões de pedido */
 .lista-pedidos {
   display: grid;
   gap: 18px;
 }
 
-/* Cartão de cada pedido */
-.pedido-card {
-  overflow: hidden;
-  border: 1px solid var(--borda);
-  border-radius: 10px;
-}
-
 .pedido-topo {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  padding: 10px 20px;
-  background: var(--verde-fundo);
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
-.pedido-numero {
-  min-width: 160px;
+
+.pedido-topo h3 {
+  margin: 0;
+  font-size: clamp(1rem, 1.45vw, 1.25rem);
   color: var(--texto);
 }
+
 .pedido-data {
-  flex: 1;
+  margin: 4px 0 0;
   color: var(--texto-suave);
   font-size: 0.9rem;
 }
 
-/* Selo FINALIZADO */
-.badge-status {
-  padding: 4px 22px;
-  background: var(--verde);
-  color: #fff;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: bold;
-}
-
-/* Lista de itens em duas colunas: "2x Nome" e valor */
+/* Itens do pedido com miniatura, nome/quantidade e subtotal */
 .pedido-itens {
   margin: 0;
-  padding: 14px 20px 0;
+  padding: 0;
   list-style: none;
 }
-.pedido-itens li {
+
+.pedido-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  padding: 3px 0;
-  font-size: 0.92rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 20px);
+  padding: 15px 0;
+  border-top: 1px solid var(--borda);
 }
 
-.unitario {
+.pedido-item app-imagem-produto {
+  width: clamp(54px, 7vw, 102px);
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+
+.item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-nome {
+  display: block;
+  font-size: clamp(0.95rem, 1.45vw, 1.15rem);
+  color: var(--texto);
+}
+
+.item-info p {
+  margin: 4px 0 0;
   color: var(--texto-suave);
-  font-size: 0.8rem;
 }
 
+.item-subtotal {
+  white-space: nowrap;
+  color: var(--texto);
+}
+
+/* Rodapé com total alinhado à direita */
 .pedido-total {
-  margin: 0;
-  padding: 10px 20px 14px;
-  color: var(--verde);
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--borda);
   font-size: 1.05rem;
-  font-weight: bold;
-  text-align: right;
+  color: var(--texto);
 }
 
-/* Carregando, vazio ou erro */
-.estado {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  padding: 28px 20px;
-  color: var(--texto-suave);
-  text-align: center;
-}
-.estado p { margin: 0; }
+@media (max-width: 690px) {
+  .pedido-item {
+    align-items: start;
+    gap: 10px;
+  }
 
-@media (max-width: 600px) {
-  .pedido-topo { flex-wrap: wrap; gap: 8px; }
-  .pedido-numero { min-width: 0; }
+  .pedido-total {
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .pedido-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pedido-item app-imagem-produto {
+    width: 48px;
+  }
+
+  .item-subtotal {
+    grid-column: 2 / -1;
+    text-align: right;
+  }
 }

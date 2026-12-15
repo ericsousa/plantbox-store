@@ -1,12 +1,187 @@
-/* Grade de cards: 3 por linha no computador, menos em telas menores */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
+/* Banner principal (Hero) no estilo visual V3 */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(32px, 5vw, 68px) clamp(24px, 4.5vw, 60px);
+  border-radius: 18px;
+  background: #eceee1;
 }
 
-.estado {
-  padding: 24px;
+.hero-conteudo {
+  position: relative;
+  z-index: 2;
+  max-width: 52%;
+}
+
+.hero h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.1rem, 4.6vw, 3.8rem);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  color: var(--texto);
+}
+
+.hero h1 i {
+  font-style: italic;
+  color: #45684a;
+}
+
+.hero p {
+  margin: 18px 0 28px;
+  max-width: 34ch;
+  font-size: clamp(0.95rem, 1.25vw, 1.05rem);
+  line-height: 1.55;
   color: var(--texto-suave);
+  text-wrap: balance;
+}
+
+.btn-explorar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: clamp(42px, 3.8vw, 52px);
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--verde);
+  color: #fff;
+  font-family: inherit;
+  font-size: clamp(0.88rem, 1.1vw, 0.98rem);
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.btn-explorar:hover {
+  opacity: 0.9;
+}
+
+.btn-explorar svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Arte botânica decorativa posicionada à direita no desktop */
+.arte {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 52%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.arte svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.arte img {
+  position: absolute;
+  z-index: 1;
+  object-fit: contain;
+}
+
+.planta-principal {
+  right: 19%;
+  bottom: 9%;
+  width: 52%;
+  height: 77%;
+}
+
+.planta-direita {
+  right: 0;
+  bottom: 6%;
+  width: 40%;
+  height: 52%;
+}
+
+.planta-esquerda {
+  right: 56%;
+  bottom: 4%;
+  width: 36%;
+  height: 42%;
+}
+
+/* Seção do catálogo */
+.catalogo {
+  margin-top: clamp(32px, 4vw, 52px);
+  scroll-margin-top: 24px;
+}
+
+.catalogo h2 {
+  margin: 0 0 24px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  color: var(--texto);
+}
+
+/* Grade de produtos: 3 colunas no desktop, 2 no mobile e 1 em telas muito estreitas */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 24px;
+}
+
+.erro-bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+}
+
+.erro-bloco .alerta {
+  width: 100%;
+  max-width: 520px;
   text-align: center;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding: 26px 20px 235px;
+  }
+
+  .hero-conteudo {
+    max-width: 100%;
+  }
+
+  .hero h1 {
+    font-size: 2.35rem;
+  }
+
+  .hero p {
+    margin: 12px 0 18px;
+    font-size: 0.92rem;
+  }
+
+  .arte {
+    width: 100%;
+    height: 215px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
 }

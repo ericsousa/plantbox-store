@@ -1,10 +1,10 @@
 import { Component } from '@angular/core';
 import { ListaProdutos } from '../produtos/lista-produtos/lista-produtos';
-import { CommonModule } from '@angular/common';
 
+/** Página inicial da loja: exibe diretamente a vitrine de plantas. */
 @Component({
   selector: 'app-home',
-  imports: [CommonModule, ListaProdutos],
+  imports: [ListaProdutos],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

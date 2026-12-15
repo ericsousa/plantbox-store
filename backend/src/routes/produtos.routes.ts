@@ -1,8 +1,9 @@
 // Rotas de produtos: listagem pública e cadastro/edição/exclusão restritos ao admin.
 
-import { Router } from "express";
+import { Router } from 'express';
 import { pool } from '../db';
 import { autenticar, somenteAdmin } from '../middlewares/auth';
+import { estoqueValido, MAX_INT4, precoValido } from '../valores';
 
 // Grupo de rotas de produtos (o prefixo /api/produtos fica no server.ts)
 export const produtosRouter = Router();
@@ -10,8 +11,6 @@ export const produtosRouter = Router();
 // Colunas do banco convertidas para o formato da API (camelCase)
 // preco::float -> o PostgreSQL devolve numeric como texto; aqui vira número
 const CAMPOS = 'id, nome, preco::float as preco, imagem_url as "imagemUrl", estoque';
-
-const MAX_INT4 = 2_147_483_647;
 
 // Converte o parâmetro :id para inteiro positivo (32-bit); devolve null se for inválido (ex.: "abc", "0", "-1")
 function lerIdPositivo(valor: unknown): number | null {
@@ -21,12 +20,11 @@ function lerIdPositivo(valor: unknown): number | null {
 }
 
 // Confere os dados enviados pelo admin. Devolve a mensagem de erro, ou null se estiver tudo certo
-function validar(body: any): string | null {
+function validar(body: Record<string, unknown>): string | null {
     if (typeof body?.nome !== 'string' || !body.nome.trim()) return 'Informe o nome';
-    if (typeof body.preco !== 'number' || !Number.isFinite(body.preco) || body.preco < 0) return 'Preço inválido';
-    if (typeof body.estoque !== 'number' || !Number.isInteger(body.estoque) || body.estoque < 0 || body.estoque > MAX_INT4) {
-        return 'Estoque inválido';
-    }
+    if (body.nome.trim().length > 150) return 'O nome deve ter até 150 caracteres';
+    if (!precoValido(body.preco)) return 'Preço inválido';
+    if (!estoqueValido(body.estoque)) return 'Estoque inválido';
     if (body.imagemUrl !== undefined && body.imagemUrl !== null && typeof body.imagemUrl !== 'string') {
         return 'URL da imagem inválida';
     }
@@ -61,7 +59,7 @@ produtosRouter.get('/:id', async (req, res) => {
 // autenticar e somenteAdmin rodam antes da rota: sem login de admin, a requisição para ali
 produtosRouter.post('/', autenticar, somenteAdmin, async (req, res) => {
     const erro = validar(req.body);
-    if(erro) {
+    if (erro) {
         res.status(400).json({ erro }); // 400 = dados inválidos
         return;
     }
@@ -87,25 +85,44 @@ produtosRouter.put('/:id', autenticar, somenteAdmin, async (req, res) => {
     }
 
     const erro = validar(req.body);
-    if(erro) {
+    if (erro) {
         res.status(400).json({ erro });
         return;
     }
 
     const nome = req.body.nome.trim();
-    const { preco, estoque } = req.body;
+    const { preco, estoque, estoqueEsperado } = req.body;
+    if (estoqueEsperado !== undefined && !estoqueValido(estoqueEsperado)) {
+        res.status(400).json({ erro: 'Estoque esperado inválido' });
+        return;
+    }
+
+    // O formulário envia o estoque que leu ao abrir. Conferir no próprio UPDATE
+    // evita sobrescrever uma venda ocorrida entre a leitura e o clique em Salvar.
+    // Clientes antigos podem omitir o campo e mantêm o comportamento anterior.
     const imagemUrl = typeof req.body.imagemUrl === 'string' ? req.body.imagemUrl.trim() : '';
     const { rows } = await pool.query(
-        `update produtos set nome = $1, preco = $2, imagem_url = $3, estoque = $4 where id = $5 returning ${CAMPOS}`,
-        [nome, preco, imagemUrl, estoque, id],
+        `UPDATE produtos SET nome = $1, preco = $2, imagem_url = $3, estoque = $4
+         WHERE id = $5 AND ($6::int IS NULL OR estoque = $6)
+         RETURNING ${CAMPOS}`,
+        [nome, preco, imagemUrl, estoque, id, estoqueEsperado ?? null],
     );
 
-    // Se nenhuma linha voltou, não existe produto com esse id
-    if(!rows[0]) {
+    if (rows[0]) {
+        res.json(rows[0]);
+        return;
+    }
+
+    // Sem atualização, distinguimos produto removido de estoque alterado.
+    const atual = await pool.query('SELECT estoque FROM produtos WHERE id = $1', [id]);
+    if (!atual.rows[0]) {
         res.status(404).json({ erro: 'Produto não encontrado' });
         return;
     }
-    res.json(rows[0]);
+    res.status(409).json({
+        erro: 'O estoque mudou durante a edição. Atualize a lista e revise o produto.',
+        codigo: 'ESTOQUE_ALTERADO',
+    });
 });
 
 // DELETE /api/produtos/:id -> exclui (só admin)
@@ -125,9 +142,10 @@ produtosRouter.delete('/:id', autenticar, somenteAdmin, async (req, res) => {
       return;
     }
     res.status(204).send(); // 204 = deu certo, sem conteúdo para devolver
-  } catch (erro: any) {
-    // Se o codigo de erro for 23503, o produto aparece em algum pedido (chave estrangeira)
-    if (erro.code === '23503') {
+  } catch (erro) {
+    // A exclusão de um produto já vendido pode falhar por chave estrangeira
+    // (23503) ou pela restrição ON DELETE RESTRICT (23001).
+    if (erro instanceof Error && 'code' in erro && (erro.code === '23503' || erro.code === '23001')) {
       res.status(409).json({ erro: 'Este produto já foi vendido e não pode ser excluído. Zere o estoque.' });
       return;
     }

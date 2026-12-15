@@ -1,5 +1,1 @@
-.sobre{
-    max-width: 900px;
-    margin: 24px auto;
-    padding: 16px;
-}
+/* A página inicial reutiliza o layout completo do catálogo em ListaProdutos. */

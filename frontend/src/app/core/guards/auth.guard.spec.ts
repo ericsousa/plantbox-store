@@ -1,7 +1,13 @@
-import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import {
+  ActivatedRouteSnapshot,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { vi } from 'vitest';
 import { adminGuard, autenticadoGuard } from './auth.guard';
 
@@ -31,7 +37,7 @@ describe('auth guards', () => {
     vi.unstubAllGlobals();
   });
 
-  function configurar(token?: string, usuario?: object) {
+  function configurar(token?: string, usuario?: object): Router {
     const storage = criarStorageMemoria();
     if (token) storage.setItem('plantbox_token', token);
     if (usuario) storage.setItem('plantbox_usuario', JSON.stringify(usuario));
@@ -44,7 +50,7 @@ describe('auth guards', () => {
     return TestBed.inject(Router);
   }
 
-  it('visitante é redirecionado para /login por autenticadoGuard e adminGuard', () => {
+  it('redireciona visitante para /login em autenticadoGuard e adminGuard', () => {
     const router = configurar();
     const resAuth = TestBed.runInInjectionContext(() => autenticadoGuard(route, state));
     const resAdmin = TestBed.runInInjectionContext(() => adminGuard(route, state));
@@ -53,8 +59,13 @@ describe('auth guards', () => {
     expect(router.serializeUrl(resAdmin as UrlTree)).toBe('/login');
   });
 
-  it('cliente comum passa em autenticadoGuard e vai para /produtos em adminGuard', () => {
-    const router = configurar('tok-cli', { id: 2, nome: 'João', email: 'j@t.com', isAdmin: false });
+  it('permite cliente comum em autenticadoGuard e redireciona para /produtos em adminGuard', () => {
+    const router = configurar('tok-cli', {
+      id: 2,
+      nome: 'João',
+      email: 'joao@plantbox.com',
+      isAdmin: false,
+    });
     const resAuth = TestBed.runInInjectionContext(() => autenticadoGuard(route, state));
     const resAdmin = TestBed.runInInjectionContext(() => adminGuard(route, state));
 
@@ -62,12 +73,26 @@ describe('auth guards', () => {
     expect(router.serializeUrl(resAdmin as UrlTree)).toBe('/produtos');
   });
 
-  it('admin passa em autenticadoGuard e adminGuard', () => {
-    configurar('tok-adm', { id: 1, nome: 'Admin', email: 'a@t.com', isAdmin: true });
+  it('permite administrador em autenticadoGuard e adminGuard', () => {
+    configurar('tok-adm', {
+      id: 1,
+      nome: 'Admin',
+      email: 'admin@plantbox.com',
+      isAdmin: true,
+    });
     const resAuth = TestBed.runInInjectionContext(() => autenticadoGuard(route, state));
     const resAdmin = TestBed.runInInjectionContext(() => adminGuard(route, state));
 
     expect(resAuth).toBe(true);
     expect(resAdmin).toBe(true);
+  });
+
+  it('redireciona para /login quando há sessão corrompida no armazenamento', () => {
+    const router = configurar('tok-velho', { id: 1, nome: 'SemFlag', email: 'a@b.com' });
+    const resAuth = TestBed.runInInjectionContext(() => autenticadoGuard(route, state));
+    const resAdmin = TestBed.runInInjectionContext(() => adminGuard(route, state));
+
+    expect(router.serializeUrl(resAuth as UrlTree)).toBe('/login');
+    expect(router.serializeUrl(resAdmin as UrlTree)).toBe('/login');
   });
 });

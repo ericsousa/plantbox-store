@@ -5,13 +5,24 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import { routes } from '../../app.routes';
 import { API_URL } from '../../core/config/api';
 import { autenticadoGuard } from '../../core/guards/auth.guard';
 import { AuthService, Usuario } from '../../core/services/auth/auth.service';
 import { Pedidos } from './pedidos';
 import { PedidoHistorico } from './services/pedido.service';
+
+// Substitui espaços não separáveis usados pelo CurrencyPipe em pt-BR para facilitar comparações
+function normalizarEspacos(texto: string | null): string {
+  return (texto ?? '').replace(/\u00a0/g, ' ');
+}
 
 describe('Pedidos', () => {
   let fixture: ComponentFixture<Pedidos>;
@@ -78,7 +89,7 @@ describe('Pedidos', () => {
     httpMock.verify();
   });
 
-  it('exibe carregamento e depois lista pedidos com itens, subtotais e total em reais', () => {
+  it('exibe carregamento e depois lista pedidos com status formatado, itens e valores em reais', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Carregando seus pedidos...');
 
@@ -87,12 +98,14 @@ describe('Pedidos', () => {
     req.flush(pedidosExemplo);
     fixture.detectChanges();
 
-    const texto = fixture.nativeElement.textContent;
+    const texto = normalizarEspacos(fixture.nativeElement.textContent);
     expect(texto).toContain('Pedido #12');
-    expect(texto).toContain('FINALIZADO');
-    expect(texto).toContain('2x Samambaia');
+    expect(texto).toContain('Finalizado');
+    expect(texto).toContain('Samambaia');
+    expect(texto).toContain('2 × R$ 29,90');
     expect(texto).toContain('59,80');
-    expect(texto).toContain('1x Jiboia');
+    expect(texto).toContain('Jiboia');
+    expect(texto).toContain('1 × R$ 50,00');
     expect(texto).toContain('50,00');
     expect(texto).toContain('109,80');
   });
@@ -103,7 +116,7 @@ describe('Pedidos', () => {
     fixture.detectChanges();
 
     const texto = fixture.nativeElement.textContent;
-    expect(texto).toContain('Você ainda não fez nenhum pedido.');
+    expect(texto).toContain('Você ainda não fez pedidos.');
     const link = fixture.nativeElement.querySelector('a[href="/produtos"]');
     expect(link).toBeTruthy();
   });
@@ -117,7 +130,7 @@ describe('Pedidos', () => {
 
     const texto = fixture.nativeElement.textContent;
     expect(texto).toContain('Falha ao consultar pedidos');
-    expect(texto).not.toContain('Você ainda não fez nenhum pedido.');
+    expect(texto).not.toContain('Você ainda não fez pedidos.');
 
     const botao = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     expect(botao.textContent).toContain('Tentar novamente');
@@ -132,13 +145,13 @@ describe('Pedidos', () => {
     expect(component.erro()).toBe('');
   });
 
-  it('limpa pedidos anteriores e recarrega ao trocar de usuário logado', () => {
+  it('limpa pedidos anteriores e recarrega ao trocar de usuário logado ou deslogar', () => {
     fixture.detectChanges();
     httpMock.expectOne(meusPedidosUrl).flush(pedidosExemplo);
     fixture.detectChanges();
     expect(component.pedidos().length).toBe(1);
 
-    // Troca para outro usuário: não deve manter dados do usuário anterior
+    // Troca para outro usuário: nunca deve manter pedidos da conta anterior
     usuario.set({
       id: 2,
       nome: 'João',
@@ -152,7 +165,7 @@ describe('Pedidos', () => {
     reqNovoUsuario.flush([]);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Você ainda não fez nenhum pedido.');
+    expect(fixture.nativeElement.textContent).toContain('Você ainda não fez pedidos.');
     expect(fixture.nativeElement.textContent).not.toContain('Samambaia');
 
     // Deslogar também garante lista limpa sem disparar requisição
@@ -229,7 +242,9 @@ describe('Rota /pedidos e autenticadoGuard', () => {
 
     const router = TestBed.inject(Router);
     const executarGuard = () =>
-      TestBed.runInInjectionContext(() => autenticadoGuard({} as any, {} as any));
+      TestBed.runInInjectionContext(() =>
+        autenticadoGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      );
 
     const resVisitante = executarGuard();
     expect(router.serializeUrl(resVisitante as UrlTree)).toBe('/login');

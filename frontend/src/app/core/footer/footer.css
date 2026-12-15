@@ -1,7 +1,49 @@
-/* Rodapé discreto no fim da página */
-footer {
-  padding: 8px 16px 16px;
-  color: var(--texto-suave);
-  font-size: 0.8rem;
-  text-align: center;
+/* Rodapé editorial V3 com separador discreto e acesso Admin exclusivo */
+.rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: clamp(32px, 4.5vw, 64px);
+  padding: clamp(22px, 2.8vw, 38px) 0;
+  border-top: 1px solid #dedfd5;
+  color: var(--verde-escuro);
+  font-size: 0.85rem;
+}
+
+.rodape button {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rodape button:hover,
+.btn-admin:hover {
+  opacity: 0.78;
+}
+
+.btn-admin {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px;
+  border-radius: 24px;
+  background: #244c38;
+  color: #ffffff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (max-width: 620px) {
+  .rodape {
+    justify-content: flex-start;
+    gap: 12px 18px;
+  }
+
+  .rodape strong {
+    width: 100%;
+  }
 }

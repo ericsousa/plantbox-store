@@ -1,64 +1,237 @@
-/* Tabela à esquerda e formulário à direita */
-.admin-layout {
+.introducao {
+  margin: 8px 0 clamp(22px, 3vw, 40px);
+  color: var(--texto-suave);
+}
+
+/* Grade de 2 colunas: formulário (1fr) à esquerda e tabela (2fr) à direita */
+.layout-admin {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 32px;
+  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+  gap: clamp(18px, 2.4vw, 34px);
   align-items: start;
 }
 
-.lista-topo {
+.form-card h2 {
+  margin: 0 0 16px;
+  color: var(--texto);
+}
+
+.acao-form {
+  margin-top: 8px;
+}
+
+/* Botões com aparência de link (Atualizar e Cancelar) */
+.link {
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--verde);
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.link:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.cancelar-edicao {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  text-align: center;
+}
+
+/* Cabeçalho do painel da tabela */
+.gestao-topo {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
-}
-.lista-topo h2 { margin: 0; }
-
-.tabela-wrapper { overflow-x: auto; }
-
-.nome { font-weight: bold; }
-
-/* Linha do produto que está sendo editado */
-.tabela tr.editando td { background: var(--verde-painel); }
-
-.acoes {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
 }
 
-.texto-confirmar {
-  color: var(--vermelho);
-  font-size: 0.8rem;
-  font-weight: bold;
-}
-
-/* Formulário */
-.form-card h3 {
-  margin: 0 0 16px;
-  color: var(--verde);
-  font-size: 1.05rem;
-}
-
-.acoes-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 24px;
+.gestao-topo h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+  color: var(--texto);
 }
 
 .estado {
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 24px;
-  color: var(--texto-suave);
   text-align: center;
+  color: var(--texto-suave);
 }
-.estado p { margin: 0; }
 
-@media (max-width: 900px) {
-  .admin-layout { grid-template-columns: 1fr; }
+.estado p {
+  margin: 0;
+}
+
+/* Tabela limpa no padrão V3 */
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.82rem, 1.05vw, 0.95rem);
+}
+
+.sheet th,
+.sheet td {
+  text-align: left;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: middle;
+}
+
+.sheet th {
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.sheet th:last-child,
+.sheet td:last-child {
+  text-align: right;
+}
+
+.sheet tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Destaca a linha do produto que está aberto no formulário de edição */
+.sheet tr.editando td {
+  background: var(--verde-painel);
+}
+
+.celula-produto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.celula-produto app-imagem-produto {
+  flex-shrink: 0;
+  width: 42px;
+  height: 46px;
+  border-radius: 8px;
+}
+
+.celula-produto span {
+  overflow-wrap: anywhere;
+}
+
+.celula-preco {
+  white-space: nowrap;
+}
+
+.acoes {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.acao-tabela {
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--verde);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.acao-tabela:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.acao-tabela.perigo {
+  color: var(--vermelho);
+}
+
+.acao-tabela:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Em telas médias, formulário sobe para o topo em 2 colunas internas */
+@media (max-width: 990px) {
+  .layout-admin {
+    grid-template-columns: 1fr;
+  }
+
+  .form-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+  }
+
+  .form-card h2,
+  .erro-form,
+  .acao-form,
+  .cancelar-edicao {
+    grid-column: 1 / -1;
+  }
+
+  .sheet {
+    font-size: 0.875rem;
+  }
+}
+
+/* No celular, cada linha da tabela vira um bloco empilhado legível */
+@media (max-width: 690px) {
+  .form-card {
+    display: block;
+  }
+
+  .sheet,
+  .sheet tbody,
+  .sheet tr {
+    display: block;
+  }
+
+  .sheet thead {
+    display: none;
+  }
+
+  .sheet tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--borda);
+  }
+
+  .sheet tr.editando {
+    background: var(--verde-painel);
+    padding: 12px 10px;
+    border-radius: 10px;
+  }
+
+  .sheet td {
+    border: 0;
+    padding: 0;
+  }
+
+  .sheet td:first-child {
+    width: 100%;
+  }
+
+  .sheet td:nth-child(3)::before {
+    content: 'Estoque: ';
+    color: var(--texto-suave);
+  }
+
+  .sheet td:last-child {
+    margin-left: auto;
+  }
 }

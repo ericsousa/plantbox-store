@@ -1,16 +1,9 @@
-import {
-  CurrencyPipe,
-  DatePipe,
-  isPlatformBrowser,
-  registerLocaleData,
-} from '@angular/common';
+import { CurrencyPipe, DatePipe, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import localePt from '@angular/common/locales/pt';
 import {
   Component,
   effect,
   inject,
-  LOCALE_ID,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
@@ -19,18 +12,14 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth/auth.service';
+import { ImagemProduto } from '../../shared/imagem-produto/imagem-produto';
 import { PedidoHistorico, PedidoService } from './services/pedido.service';
-
-// Registra o formato brasileiro para datas e valores em reais (R$)
-registerLocaleData(localePt);
-registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-pedidos',
-  imports: [CurrencyPipe, DatePipe, RouterLink],
+  imports: [CurrencyPipe, DatePipe, RouterLink, ImagemProduto],
   templateUrl: './pedidos.html',
   styleUrl: './pedidos.css',
-  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
 })
 export class Pedidos implements OnInit, OnDestroy {
   private pedidoService = inject(PedidoService);
@@ -97,6 +86,15 @@ export class Pedidos implements OnInit, OnDestroy {
     });
   }
 
+  // Converte o status vindo da API ("FINALIZADO") para exibição amigável na interface
+  statusFormatado(status: string): string {
+    if (status.trim().toUpperCase() === 'FINALIZADO') {
+      return 'Finalizado';
+    }
+    return status;
+  }
+
+  // Lê o ID do pedido recém-criado enviado pelo carrinho via state da navegação
   private lerEstadoCheckout(): void {
     const navState = this.router.currentNavigation()?.extras.state as
       | { pedidoCriadoId?: unknown }
