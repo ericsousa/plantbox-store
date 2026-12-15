@@ -1,10 +1,42 @@
-// Rotas de pedidos: criação e histórico da conta autenticada.
+// Rotas de pedidos: criação, histórico do cliente e gestão administrativa.
 import { Router } from 'express';
 import { pool } from '../db';
-import { autenticar } from '../middlewares/auth';
-import { MAX_CENTAVOS, MAX_INT4, precoValido } from '../valores';
+import { autenticar, somenteAdmin } from '../middlewares/auth';
+import { lerIdPositivo, MAX_CENTAVOS, MAX_INT4, precoValido } from '../valores';
 
 export const pedidosRouter = Router();
+
+const STATUS_DESTINO = ['ENVIADO', 'ENTREGUE', 'CANCELADO'] as const;
+type StatusDestino = (typeof STATUS_DESTINO)[number];
+
+// Regras de transição permitidas para pedidos.
+// ENTREGUE, CANCELADO e o legado FINALIZADO são estados terminais.
+const TRANSICOES_PERMITIDAS: Record<string, readonly StatusDestino[]> = {
+    PENDENTE: ['ENVIADO', 'CANCELADO'],
+    ENVIADO: ['ENTREGUE'],
+    ENTREGUE: [],
+    CANCELADO: [],
+    FINALIZADO: [],
+};
+
+function statusDestinoValido(valor: unknown): valor is StatusDestino {
+    return typeof valor === 'string' && (STATUS_DESTINO as readonly string[]).includes(valor);
+}
+
+interface PedidoStatusBanco {
+    id: number;
+    status: string;
+}
+
+interface ItemReposicao {
+    produto_id: number;
+    quantidade: number | string;
+}
+
+interface EstoqueProdutoBanco {
+    id: number;
+    estoque: number;
+}
 
 interface ProdutoDoBanco {
     id: number;
@@ -124,9 +156,10 @@ pedidosRouter.post('/', autenticar, async (req, res) => {
         const total = totalCentavos / 100;
 
         // 4. O preço unitário fica registrado mesmo que o catálogo mude depois.
+        // Todo pedido novo nasce com status PENDENTE.
         const { rows } = await client.query(
-            'INSERT INTO pedidos (usuario_id, total) VALUES ($1, $2) RETURNING id, status, criado_em',
-            [usuarioId, total],
+            'INSERT INTO pedidos (usuario_id, total, status) VALUES ($1, $2, $3) RETURNING id, status, criado_em',
+            [usuarioId, total, 'PENDENTE'],
         );
         const pedido = rows[0];
         for (const produto of produtos) {
@@ -165,8 +198,141 @@ const SQL_MEUS_PEDIDOS = `
     ORDER BY p.criado_em DESC, p.id DESC
 `;
 
-//GET /api/pedidos/meus -> histórico do usuário logado, mais novo primeiro
-pedidosRouter.get('/meus', autenticar, async (req, res)=>{
+// Listagem administrativa: mesmo formato de /meus acrescido dos dados básicos do cliente.
+const SQL_TODOS_PEDIDOS = `
+    SELECT p.id, p.total::float AS total, p.status, p.criado_em AS "criadoEm",
+           json_build_object(
+               'id', u.id, 'nome', u.nome, 'email', u.email
+           ) AS cliente,
+           json_agg(json_build_object(
+               'produtoId', i.produto_id, 'nome', pr.nome, 'imagemUrl', pr.imagem_url,
+               'quantidade', i.quantidade, 'precoUnitario', i.preco_unitario::float
+           ) ORDER BY i.id) AS itens
+    FROM pedidos p
+    JOIN usuarios u ON u.id = p.usuario_id
+    JOIN itens_pedido i ON i.pedido_id = p.id
+    JOIN produtos pr ON pr.id = i.produto_id
+    GROUP BY p.id, u.id, u.nome, u.email
+    ORDER BY p.criado_em DESC, p.id DESC
+`;
+
+// GET /api/pedidos -> lista todos os pedidos da loja (somente admin)
+pedidosRouter.get('/', autenticar, somenteAdmin, async (_req, res) => {
+    const { rows } = await pool.query(SQL_TODOS_PEDIDOS);
+    res.json(rows);
+});
+
+// GET /api/pedidos/meus -> histórico do usuário logado, mais novo primeiro
+pedidosRouter.get('/meus', autenticar, async (_req, res) => {
     const { rows } = await pool.query(SQL_MEUS_PEDIDOS, [res.locals.usuario.id]); // res.locals.usuario.id foi guardado pelo middleware autenticar
     res.json(rows);
+});
+
+// PATCH /api/pedidos/:id/status -> atualiza status do pedido (somente admin)
+pedidosRouter.patch('/:id/status', autenticar, somenteAdmin, async (req, res) => {
+    const id = lerIdPositivo(req.params.id);
+    if (id === null) {
+        res.status(400).json({ erro: 'ID inválido' });
+        return;
+    }
+
+    const novoStatus = req.body?.status;
+    if (!statusDestinoValido(novoStatus)) {
+        res.status(400).json({ erro: 'Status inválido. Use ENVIADO, ENTREGUE ou CANCELADO' });
+        return;
+    }
+
+    // Transação com bloqueio de linha (FOR UPDATE) impede duas alterações simultâneas
+    // e garante que o estoque só seja devolvido uma vez em caso de cancelamento.
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        const { rows: pedidos } = await client.query<PedidoStatusBanco>(
+            'SELECT id, status FROM pedidos WHERE id = $1 FOR UPDATE',
+            [id],
+        );
+        const pedido = pedidos[0];
+        if (!pedido) {
+            await client.query('ROLLBACK');
+            res.status(404).json({ erro: 'Pedido não encontrado' });
+            return;
+        }
+
+        const permitidos = TRANSICOES_PERMITIDAS[pedido.status] ?? [];
+        if (!permitidos.includes(novoStatus)) {
+            await client.query('ROLLBACK');
+            const mensagem =
+                permitidos.length === 0
+                    ? `Pedidos com status ${pedido.status} não podem ser alterados`
+                    : `Não é possível alterar o status de ${pedido.status} para ${novoStatus}`;
+            res.status(409).json({ erro: mensagem });
+            return;
+        }
+
+        // O filtro por status atual no UPDATE funciona como proteção extra contra corrida.
+        const { rows: atualizados } = await client.query<PedidoStatusBanco>(
+            'UPDATE pedidos SET status = $1 WHERE id = $2 AND status = $3 RETURNING id, status',
+            [novoStatus, id, pedido.status],
+        );
+        const atualizado = atualizados[0];
+        if (!atualizado) {
+            await client.query('ROLLBACK');
+            res.status(409).json({ erro: 'O status do pedido foi alterado por outra operação' });
+            return;
+        }
+
+        // Apenas PENDENTE -> CANCELADO devolve os itens ao estoque de forma atômica.
+        if (novoStatus === 'CANCELADO') {
+            const { rows: itens } = await client.query<ItemReposicao>(
+                `SELECT produto_id, SUM(quantidade) AS quantidade
+                 FROM itens_pedido
+                 WHERE pedido_id = $1
+                 GROUP BY produto_id
+                 ORDER BY produto_id`,
+                [id],
+            );
+
+            if (itens.length > 0) {
+                const produtoIds = itens.map((item) => item.produto_id);
+                // Mesma ordem crescente de IDs usada em POST /api/pedidos para evitar deadlocks.
+                const { rows: produtos } = await client.query<EstoqueProdutoBanco>(
+                    'SELECT id, estoque FROM produtos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
+                    [produtoIds],
+                );
+                const estoquePorId = new Map(produtos.map((produto) => [produto.id, produto.estoque]));
+
+                for (const item of itens) {
+                    const estoqueAtual = estoquePorId.get(item.produto_id);
+                    const quantidade = Number(item.quantidade);
+                    if (estoqueAtual === undefined || !Number.isSafeInteger(quantidade) || quantidade <= 0) {
+                        await client.query('ROLLBACK');
+                        res.status(409).json({ erro: 'Não foi possível repor o estoque dos itens do pedido' });
+                        return;
+                    }
+                    if (estoqueAtual + quantidade > MAX_INT4) {
+                        await client.query('ROLLBACK');
+                        res.status(409).json({ erro: 'A reposição de estoque excede o limite permitido' });
+                        return;
+                    }
+                }
+
+                for (const item of itens) {
+                    const quantidade = Number(item.quantidade);
+                    await client.query('UPDATE produtos SET estoque = estoque + $1 WHERE id = $2', [
+                        quantidade,
+                        item.produto_id,
+                    ]);
+                }
+            }
+        }
+
+        await client.query('COMMIT');
+        res.json({ id: atualizado.id, status: atualizado.status });
+    } catch (erro) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw erro;
+    } finally {
+        client.release();
+    }
 });

@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Produto } from '../../../model/produto';
 import { CardProduto } from '../card-produto/card-produto';
 import { ProdutoService } from '../services/produto.service';
@@ -16,6 +16,8 @@ export class ListaProdutos implements OnInit {
   private documento = inject(DOCUMENT);
 
   produtos = signal<Produto[]>([]);
+  // Vitrine pública (Home e /produtos) oculta plantas com estoque zerado; o Admin continua vendo todas.
+  produtosDisponiveis = computed(() => this.produtos().filter((produto) => produto.estoque > 0));
   carregando = signal(true);
   erroCarregamento = signal('');
 

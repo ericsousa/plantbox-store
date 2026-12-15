@@ -13,7 +13,12 @@ import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth/auth.service';
 import { ImagemProduto } from '../../shared/imagem-produto/imagem-produto';
-import { PedidoHistorico, PedidoService } from './services/pedido.service';
+import {
+  formatarStatusPedido,
+  normalizarStatusPedido,
+  PedidoHistorico,
+  PedidoService,
+} from './services/pedido.service';
 
 @Component({
   selector: 'app-pedidos',
@@ -86,12 +91,13 @@ export class Pedidos implements OnInit, OnDestroy {
     });
   }
 
-  // Converte o status vindo da API ("FINALIZADO") para exibição amigável na interface
+  // Converte o status vindo da API para exibição amigável na interface
   statusFormatado(status: string): string {
-    if (status.trim().toUpperCase() === 'FINALIZADO') {
-      return 'Finalizado';
-    }
-    return status;
+    return formatarStatusPedido(status);
+  }
+
+  statusNormalizado(status: string): string {
+    return normalizarStatusPedido(status);
   }
 
   // Lê o ID do pedido recém-criado enviado pelo carrinho via state da navegação

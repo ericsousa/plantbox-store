@@ -47,7 +47,7 @@ O visual da loja segue o protótipo **V3** com paleta botânica e tipografia edi
 | `/carrinho` | `Carrinho` | Pública | Revisão local; checkout exige login. |
 | `/login` | `Login` | Pública | Formulários de login e cadastro lado a lado. |
 | `/pedidos` | `Pedidos` | `autenticadoGuard` | Histórico de compras do usuário logado. |
-| `/admin` | `Admin` | `adminGuard` | Gerenciamento completo do catálogo. |
+| `/admin` | `Admin` | `adminGuard` | Produtos, pedidos e usuários. |
 | `**` | *Redirect* → `/` | Pública | Qualquer rota desconhecida volta à home. |
 
 ---
@@ -92,6 +92,7 @@ O visual da loja segue o protótipo **V3** com paleta botânica e tipografia edi
   - Rotas públicas `/api/auth/login` e `/api/auth/cadastro` nunca recebem `Authorization`.
   - Demais rotas da API recebem `Authorization: Bearer <token>` quando existe token ativo.
 - No `catchError`: se uma rota protegida devolver HTTP `401` enquanto o mesmo token ainda está ativo (`auth.token() === token`), chama **`auth.sair(true)`**, limpando a sessão e levando o usuário a `/login?expirada=1`. Erros `401` do próprio formulário de login não disparam redirecionamento.
+- Ao receber `403` para o mesmo token de administrador, o interceptor atualiza o perfil local para cliente e redireciona para o catálogo, mantendo a sessão de compras.
 
 ---
 
@@ -192,10 +193,14 @@ Serviço único que atende tanto a vitrine pública quanto o painel administrati
 
 - `PedidoService` expõe `criarPedido(itens)` (`POST /api/pedidos`) e `listarMeusPedidos()` (`GET /api/pedidos/meus`).
 - O componente `Pedidos` lê `pedidoCriadoId` do `state` da navegação para exibir o banner verde *"Pedido #X realizado com sucesso!"*.
-- Formata `criadoEm` com `DatePipe`, status `FINALIZADO` como `Finalizado`, e cada item com `quantidade × precoUnitario` (valor histórico da venda).
+- Formata `criadoEm` com `DatePipe`, o status atual do pedido, e cada item com `quantidade × precoUnitario` (valor histórico da venda).
 - **Proteção contra troca de conta**: um `effect()` observa `auth.usuario()?.id`. Se o usuário mudar ou sair, o efeito cancela a requisição pendente (`requisicaoAtual?.unsubscribe()`), zera `pedidos`, `erro` e `pedidoCriadoId`, e só recarrega o histórico quando houver um novo usuário autenticado.
 
 ### `Admin` ([`features/admin/`](../frontend/src/app/features/admin/admin.ts))
+
+- A aba Produtos inclui esgotados. A lista pública compartilhada pela home e pelo catálogo exibe apenas estoque positivo.
+- Em Pedidos, o administrador pode enviar ou cancelar pedidos pendentes e marcar os enviados como entregues.
+- Em Usuários, o administrador confirma a promoção ou o rebaixamento de outra conta. A conta em uso não oferece essas ações. Clientes promovidos precisam entrar novamente. Após o rebaixamento, a API recusa novas solicitações administrativas mesmo com o token anterior.
 
 - Layout em duas colunas: formulário único à esquerda (cria quando `editandoId() === null`; edita quando há um ID selecionado) e tabela de produtos cadastrados à direita com confirmação inline de exclusão (*Cancelar* / *Confirmar exclusão*).
 - **Validação local (`montarPayloadValidado`)**: exige nome não vazio até 150 caracteres, preço `>= 0` com no máximo 2 casas decimais e estoque inteiro `>= 0`.
@@ -212,14 +217,13 @@ Página institucional estática (`/sobre`, pré-renderizada no build) com a apre
 
 Os testes rodam com `npm test` dentro de `frontend/` usando **Vitest** (`@angular/build:unit-test`) e `src/idioma.ts` como `providersFile`.
 
-Ao todo são **20 arquivos `.spec.ts`** com **111 testes unitários**:
+A suíte cobre os seguintes fluxos.
 
-| Camada | Arquivos de teste | Qtd. de testes | O que validam |
-| :--- | :--- | :---: | :--- |
-| **Raiz** | `app.spec.ts` | 4 | Estrutura raiz, abertura/fechamento de modais informativos. |
-| **Core** | `header.spec.ts`, `footer.spec.ts`, `auth.service.spec.ts`, `auth.guard.spec.ts`, `auth.interceptor.spec.ts` | 24 | Links condicionais (`logado`/`ehAdmin`), menu mobile, persistência/limpeza de sessão, guards e envio/expiração de JWT. |
-| **Shared** | `imagem-produto.spec.ts`, `modal-informativo.spec.ts` | 9 | Fallback de `placehold.co/` e erro de imagem para SVG local; `<dialog>` nativo para Cuidados e Sobre. |
-| **Features — Produtos** | `home.spec.ts`, `lista-produtos.spec.ts`, `card-produto.spec.ts`, `produto-detalhe.spec.ts`, `produto.service.spec.ts` | 21 | Hero e listagem, limite de estoque e `Adicionado ✓`, rota `:id`, contrato HTTP do `ProdutoService`. |
-| **Features — Carrinho** | `carrinho.service.spec.ts`, `carrinho.spec.ts` | 22 | Soma em centavos, migração `lojatp1_carrinho`/`imageUrl`, `sincronizar()`, checkout com `precoEsperado` e tratamento de `PRECO_ALTERADO`. |
-| **Features — Auth, Pedidos, Admin, Sobre** | `login.spec.ts`, `pedidos.spec.ts`, `pedido.service.spec.ts`, `admin.spec.ts`, `sobre.spec.ts` | 31 | Validações e `?expirada=1`/`?retorno=carrinho`, histórico e `effect()` de troca de conta, CRUD Admin com `ESTOQUE_ALTERADO` e `409` na exclusão, página Sobre. |
-| **Total** | **20 arquivos** | **111 testes** | — |
+| Camada | Arquivos de teste | O que validam |
+| :--- | :--- | :--- |
+| **Raiz** | `app.spec.ts` | Estrutura raiz, abertura/fechamento de modais informativos. |
+| **Core** | `header.spec.ts`, `footer.spec.ts`, `auth.service.spec.ts`, `auth.guard.spec.ts`, `auth.interceptor.spec.ts` | Links condicionais (`logado`/`ehAdmin`), menu mobile, persistência/limpeza de sessão, guards e envio e expiração de JWT, revogação de acesso administrativo. |
+| **Shared** | `imagem-produto.spec.ts`, `modal-informativo.spec.ts` | Fallback de `placehold.co/` e erro de imagem para SVG local; `<dialog>` nativo para Cuidados e Sobre. |
+| **Features — Produtos** | `home.spec.ts`, `lista-produtos.spec.ts`, `card-produto.spec.ts`, `produto-detalhe.spec.ts`, `produto.service.spec.ts` | Hero e ocultação de esgotados, limite de estoque e `Adicionado ✓`, rota `:id`, contrato HTTP do `ProdutoService`. |
+| **Features — Carrinho** | `carrinho.service.spec.ts`, `carrinho.spec.ts` | Soma em centavos, migração `lojatp1_carrinho`/`imageUrl`, `sincronizar()`, checkout com `precoEsperado` e tratamento de `PRECO_ALTERADO`. |
+| **Features — Auth, Pedidos, Admin, Sobre** | `login.spec.ts`, `pedidos.spec.ts`, `pedido.service.spec.ts`, `admin.spec.ts`, `usuario-admin.service.spec.ts`, `sobre.spec.ts` | Validações e `?expirada=1`/`?retorno=carrinho`, histórico e `effect()` de troca de conta, promoção e rebaixamento, transições de pedidos, CRUD Admin com `ESTOQUE_ALTERADO` e `409` na exclusão, página Sobre. |

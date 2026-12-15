@@ -119,9 +119,10 @@ backend/
 │   └── routes/
 │       ├── auth.routes.ts             # POST /api/auth/cadastro e POST /api/auth/login
 │       ├── produtos.routes.ts         # GET/POST/PUT/DELETE /api/produtos
-│       └── pedidos.routes.ts          # POST /api/pedidos e GET /api/pedidos/meus
+│       ├── pedidos.routes.ts          # Compra, histórico e gestão de pedidos
+│       └── usuarios.routes.ts         # Listagem e alteração de perfil
 ├── tests/
-│   └── api.test.ts                    # 12 testes automatizados da API (node:test + tsx)
+│   └── api.test.ts                    # Testes automatizados da API (node:test + tsx)
 └── .env.example                       # Modelo de variáveis locais (PORT, DATABASE_URL, JWT_SECRET)
 ```
 
@@ -129,7 +130,8 @@ backend/
 
 ```text
 database/
-├── schema.sql                         # Criação das 4 tabelas, CHECKs, FKs e 2 índices
+├── schema.sql                         # Criação das 4 tabelas, CHECKs, FKs e 3 índices
+├── migrations/                        # Atualização do status em bancos existentes
 └── seed.sql                           # Carga idempotente dos 6 produtos iniciais
 ```
 

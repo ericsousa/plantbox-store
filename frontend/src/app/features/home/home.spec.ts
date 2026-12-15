@@ -62,4 +62,19 @@ describe('Home', () => {
     expect(el.textContent).toContain('Samambaia');
     expect(el.textContent).toContain('Suculenta');
   });
+
+  it('oculta plantas com estoque zero na página inicial', () => {
+    fixture.detectChanges();
+
+    http.expectOne(`${API_URL}/produtos`).flush([
+      { id: 1, nome: 'Samambaia', preco: 45, imagemUrl: '', estoque: 5 },
+      { id: 2, nome: 'Orquídea Esgotada', preco: 80, imagemUrl: '', estoque: 0 },
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('app-card-produto').length).toBe(1);
+    expect(el.textContent).toContain('Samambaia');
+    expect(el.textContent).not.toContain('Orquídea Esgotada');
+  });
 });

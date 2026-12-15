@@ -35,7 +35,10 @@ describe('AuthService', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'login', component: RotaDummy }]),
+        provideRouter([
+          { path: 'login', component: RotaDummy },
+          { path: 'produtos', component: RotaDummy },
+        ]),
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -147,5 +150,43 @@ describe('AuthService', () => {
 
     service.sair(true);
     expect(spyNavigate).toHaveBeenCalledWith(['/login'], { queryParams: { expirada: 1 } });
+  });
+
+  it('revoga acesso admin localmente, atualiza localStorage e redireciona para /produtos', () => {
+    storage.setItem('plantbox_token', 'token-admin');
+    storage.setItem(
+      'plantbox_usuario',
+      JSON.stringify({ id: 2, nome: 'Carlos', email: 'carlos@plantbox.com', isAdmin: true }),
+    );
+
+    const { service, router } = configurar();
+    const spyNavigate = vi.spyOn(router, 'navigate');
+
+    expect(service.logado()).toBe(true);
+    expect(service.ehAdmin()).toBe(true);
+
+    service.revogarAcessoAdmin();
+
+    expect(service.logado()).toBe(true);
+    expect(service.token()).toBe('token-admin');
+    expect(service.ehAdmin()).toBe(false);
+    expect(service.usuario()).toEqual({
+      id: 2,
+      nome: 'Carlos',
+      email: 'carlos@plantbox.com',
+      isAdmin: false,
+    });
+    expect(JSON.parse(storage.getItem('plantbox_usuario') ?? '{}')).toEqual({
+      id: 2,
+      nome: 'Carlos',
+      email: 'carlos@plantbox.com',
+      isAdmin: false,
+    });
+    expect(spyNavigate).toHaveBeenCalledWith(['/produtos']);
+
+    // Segunda chamada com usuário já rebaixado não deve redirecionar de novo
+    spyNavigate.mockClear();
+    service.revogarAcessoAdmin();
+    expect(spyNavigate).not.toHaveBeenCalled();
   });
 });

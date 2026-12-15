@@ -60,10 +60,10 @@ authRouter.post('/cadastro', async (req, res) => {
 
     const senhaHash = await bcrypt.hash(senhaTexto, 10); // Guarda só o hash, nunca a senha
 
-    // Todo usuário novo é criado como "cliente" (valor padrão da coluna role)
+    // Todo usuário novo é criado sempre como "cliente", ignorando qualquer role enviado no corpo
     try {
         const { rows } = await pool.query<UsuarioDoBanco>(
-            'insert into usuarios (nome, email, senha_hash) values ($1, $2, $3) returning *',
+            "insert into usuarios (nome, email, senha_hash, role) values ($1, $2, $3, 'cliente') returning *",
             [nomeLimpo, emailNormalizado, senhaHash],
         );
 

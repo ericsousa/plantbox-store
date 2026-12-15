@@ -72,6 +72,28 @@ export class AuthService {
     this.router.navigate(['/login'], { queryParams });
   }
 
+  /**
+   * Trata a revogação de acesso administrativo (HTTP 403 em rota de admin):
+   * remove a flag local isAdmin, atualiza o localStorage e tira o usuário de /admin.
+   */
+  revogarAcessoAdmin(): void {
+    const atual = this._usuario();
+    if (!atual || !atual.isAdmin) return;
+
+    const atualizado: Usuario = { ...atual, isAdmin: false };
+    this._usuario.set(atualizado);
+
+    if (this.isBrowser) {
+      try {
+        localStorage.setItem(CHAVE_USUARIO, JSON.stringify(atualizado));
+      } catch {
+        // Ignora falhas de armazenamento local
+      }
+    }
+
+    this.router.navigate(['/produtos']);
+  }
+
   private _salvarSessao(resp: RespostaAuth): void {
     this._token.set(resp.token);
     this._usuario.set(resp.usuario);
