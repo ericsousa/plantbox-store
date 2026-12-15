@@ -1,3 +1,5 @@
+// Confere os contratos HTTP de produtos, o tratamento de IDs inválidos e o estoque esperado no envio da edição.
+
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';

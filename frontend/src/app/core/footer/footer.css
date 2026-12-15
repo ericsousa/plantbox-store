@@ -1,3 +1,5 @@
+/* Estilos do rodapé e do acesso administrativo, que compartilham o espaço com os botões informativos. */
+
 /* Rodapé editorial V3 com separador discreto e acesso Admin exclusivo */
 .rodape {
   display: flex;

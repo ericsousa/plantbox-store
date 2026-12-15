@@ -1,3 +1,5 @@
+// Tela do carrinho. Confere os produtos locais com o catálogo e transforma a seleção do cliente em um pedido na API.
+
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
@@ -35,11 +37,12 @@ export class Carrinho implements OnInit {
   readonly avisos = signal<string[]>([]);
   readonly erroCheckout = signal('');
 
+  /** Confere preço e estoque assim que a página é inicializada. */
   ngOnInit(): void {
     this.conferirProdutos();
   }
 
-  // O preço e o estoque salvos no navegador podem ter mudado desde a última visita.
+  /** Reconcilia o carrinho local com preços e estoques atuais, que podem ter mudado desde a última visita. */
   conferirProdutos(): void {
     if (this.ocupado() || this.produtos().length === 0) return;
     this.verificando.set(true);
@@ -59,6 +62,7 @@ export class Carrinho implements OnInit {
     });
   }
 
+  /** Aplica a quantidade digitada e devolve ao campo o valor aceito pelo carrinho. */
   atualizar(item: ItemPedido, campo: HTMLInputElement): void {
     // Deixa o cliente apagar o valor enquanto digita. O blur restaura o campo vazio.
     if (campo.value === '') return;
@@ -79,6 +83,7 @@ export class Carrinho implements OnInit {
     this.carrinho.remover(id);
   }
 
+  /** Esvazia o carrinho e limpa os avisos associados à seleção descartada. */
   limpar(): void {
     if (this.ocupado()) return;
     this.erroCheckout.set('');
@@ -86,6 +91,10 @@ export class Carrinho implements OnInit {
     this.carrinho.limpar();
   }
 
+  /**
+   * Envia as quantidades e os preços exibidos à API, que valida os dados e calcula o total.
+   * Com a confirmação, limpa o carrinho e abre o histórico com o ID do novo pedido.
+   */
   checkout(): void {
     if (this.ocupado() || this.falhaConsulta() || !this.produtos().length) return;
 
@@ -121,6 +130,7 @@ export class Carrinho implements OnInit {
     });
   }
 
+  /** Prefere a mensagem da API e usa mensagens da tela para falhas de conexão ou respostas sem detalhe. */
   private mensagemErro(erro: HttpErrorResponse): string {
     if (erro.status === 0) return 'Não foi possível conectar ao servidor. Tente novamente.';
     if (erro.error?.codigo === 'PRECO_ALTERADO') {

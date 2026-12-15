@@ -1,3 +1,5 @@
+/* Estilos dos painéis da página institucional. */
+
 .sobre {
   display: flex;
   flex-direction: column;
@@ -81,6 +83,7 @@
   border-radius: 999px;
 }
 
+/* Empilha os painéis quando a largura disponível fica pequena para duas colunas. */
 @media (max-width: 720px) {
   .blocos {
     grid-template-columns: 1fr;

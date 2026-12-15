@@ -1,3 +1,5 @@
+// Intercepta chamadas HTTP à API da PlantBox para enviar o token da sessão e reagir a recusas de acesso.
+
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
@@ -28,6 +30,10 @@ function analisarUrlApi(url: string): { daApi: boolean; rotaAuthPublica: boolean
   }
 }
 
+/**
+ * Acrescenta o Bearer nas chamadas da API que podem usar sessão e encaminha o erro à tela.
+ * Se a resposta ainda se refere ao token ativo, trata 401 como sessão recusada e 403 de admin como perda de acesso.
+ */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const { daApi, rotaAuthPublica } = analisarUrlApi(req.url);
   if (!daApi) {
@@ -51,7 +57,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         auth.sair(true);
       }
 
-      // Se uma sessão marcada como admin receber 403, o perfil administrativo foi revogado no backend.
+      // Um 403 recebido com sessão local de admin é tratado como perda de acesso administrativo.
       // Atualiza o estado local para cliente e redireciona para fora de /admin sem derrubar a sessão comum.
       if (
         erro instanceof HttpErrorResponse &&

@@ -1,3 +1,5 @@
+// Página de uma planta. Usa o ID da URL para buscar o produto e cruza o estoque com a seleção atual do carrinho.
+
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -87,12 +89,14 @@ export class ProdutoDetalhe {
           this.adicionado.set(false);
 
           return this.produtoService.buscarPorId(id).pipe(
+            // A falha pertence à consulta atual. Tratar aqui mantém a escuta ativa para o próximo ID.
             catchError(() => {
               this.erro.set('Não foi possível carregar os detalhes deste produto.');
               return of(undefined);
             }),
           );
         }),
+        // Encerra a escuta dos parâmetros quando a tela é destruída.
         takeUntilDestroyed(),
       )
       .subscribe((produtoEncontrado) => {
@@ -123,6 +127,7 @@ export class ProdutoDetalhe {
     }, 750);
   }
 
+  /** Retorna à rota do catálogo. */
   voltar(): void {
     this.router.navigate(['/produtos']);
   }

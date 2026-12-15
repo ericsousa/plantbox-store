@@ -1,4 +1,4 @@
-// Rotas de produtos: listagem pública e cadastro/edição/exclusão restritos ao admin.
+// Rotas de catálogo em /api/produtos. Leituras são públicas e alterações passam pelos middlewares de administração.
 
 import { Router } from 'express';
 import { pool } from '../db';
@@ -12,14 +12,14 @@ export const produtosRouter = Router();
 // preco::float -> o PostgreSQL devolve numeric como texto; aqui vira número
 const CAMPOS = 'id, nome, preco::float as preco, imagem_url as "imagemUrl", estoque';
 
-// Converte o parâmetro :id para inteiro positivo (32-bit); devolve null se for inválido (ex.: "abc", "0", "-1")
+/** Converte o ID da URL para um inteiro positivo compatível com a coluna do banco ou retorna null. */
 function lerIdPositivo(valor: unknown): number | null {
     if (typeof valor !== 'string' || !/^\d+$/.test(valor)) return null;
     const id = Number(valor);
     return Number.isSafeInteger(id) && id > 0 && id <= MAX_INT4 ? id : null;
 }
 
-// Confere os dados enviados pelo admin. Devolve a mensagem de erro, ou null se estiver tudo certo
+/** Valida os campos da criação e da edição. Devolve o primeiro erro ou null quando todos são aceitos. */
 function validar(body: Record<string, unknown>): string | null {
     if (typeof body?.nome !== 'string' || !body.nome.trim()) return 'Informe o nome';
     if (body.nome.trim().length > 150) return 'O nome deve ter até 150 caracteres';
@@ -31,13 +31,13 @@ function validar(body: Record<string, unknown>): string | null {
     return null;
 }
 
-// GET /api/produtos -> lista todos (público)
+// GET /api/produtos. Lista todos os produtos, inclusive esgotados. A vitrine aplica o filtro de disponibilidade.
 produtosRouter.get('/', async (_req, res) => {
     const { rows } = await pool.query(`select ${CAMPOS} from produtos order by id`);
     res.json(rows);
 });
 
-// GET /api/produtos/:id -> um produto (público)
+// GET /api/produtos/:id. Consulta um produto publicamente e distingue ID inválido de produto ausente.
 produtosRouter.get('/:id', async (req, res) => {
     const id = lerIdPositivo(req.params.id);
     if (id === null) {
@@ -55,8 +55,7 @@ produtosRouter.get('/:id', async (req, res) => {
     res.json(rows[0]);
 });
 
-// POST /api/produtos -> cria (só admin)
-// autenticar e somenteAdmin rodam antes da rota: sem login de admin, a requisição para ali
+// POST /api/produtos. Cria um produto e retorna a linha inserida, com ID gerado no banco. Requer admin.
 produtosRouter.post('/', autenticar, somenteAdmin, async (req, res) => {
     const erro = validar(req.body);
     if (erro) {
@@ -76,7 +75,7 @@ produtosRouter.post('/', autenticar, somenteAdmin, async (req, res) => {
     res.status(201).json(rows[0]); // 201 = criado
 });
 
-// PUT /api/produtos/:id -> edita (só admin)
+// PUT /api/produtos/:id. Salva a edição, com checagem de estoque quando o valor esperado é informado. Requer admin.
 produtosRouter.put('/:id', autenticar, somenteAdmin, async (req, res) => {
     const id = lerIdPositivo(req.params.id);
     if (id === null) {
@@ -125,7 +124,7 @@ produtosRouter.put('/:id', autenticar, somenteAdmin, async (req, res) => {
     });
 });
 
-// DELETE /api/produtos/:id -> exclui (só admin)
+// DELETE /api/produtos/:id. Exclui o produto se as restrições do histórico permitirem. Requer admin.
 produtosRouter.delete('/:id', autenticar, somenteAdmin, async (req, res) => {
   const id = lerIdPositivo(req.params.id);
   if (id === null) {

@@ -1,3 +1,5 @@
+<!-- Exibe um produto da vitrine, com acesso ao detalhe e feedback no botão de adicionar ao carrinho. -->
+
 <article class="card">
   <!-- Clicar na ilustração leva à página de detalhes da planta -->
   <a
@@ -25,6 +27,7 @@
     [disabled]="esgotado() || limiteAtingido() || adicionado()"
     (click)="adicionar()"
   >
+    <!-- Distingue produto indisponível, estoque já selecionado e inclusão recente. -->
     @if (esgotado()) {
       Esgotado
     } @else if (adicionado()) {

@@ -1,3 +1,5 @@
+// Combina a configuração geral do Angular com as regras de renderização usadas no servidor.
+
 import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
 import { provideServerRendering, withRoutes } from '@angular/ssr';
 import { appConfig } from './app.config';

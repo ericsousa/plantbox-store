@@ -1,3 +1,5 @@
+// Testa a seleção local do carrinho, os limites do estoque, os cálculos em centavos e a recuperação de dados persistidos.
+
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { CarrinhoService } from './carrinho.service';

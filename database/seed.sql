@@ -1,6 +1,7 @@
 -- PlantBox Store - Dados iniciais (Seed)
--- Insere os 6 produtos iniciais do catálogo (evita duplicatas se rodado mais de uma vez)
+-- Insere seis produtos iniciais. Em execuções sequenciais, WHERE NOT EXISTS pula nomes já cadastrados.
 
+-- As URLs históricas do seed são reconhecidas pelo componente Angular, que escolhe as ilustrações locais.
 INSERT INTO produtos (nome, preco, imagem_url, estoque)
 SELECT v.nome, v.preco, v.imagem_url, v.estoque
 FROM (

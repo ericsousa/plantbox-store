@@ -1,3 +1,5 @@
+// Componente raiz. Mantém cabeçalho e rodapé entre navegações e centraliza o estado dos modais informativos.
+
 import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Header } from './core/header/header';

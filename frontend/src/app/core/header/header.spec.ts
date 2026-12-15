@@ -1,3 +1,5 @@
+// Testa a navegação do cabeçalho, a atualização do contador do carrinho e as interações do menu móvel e dos modais.
+
 import { Component } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';

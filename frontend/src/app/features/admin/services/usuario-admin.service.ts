@@ -1,3 +1,5 @@
+// Reúne as chamadas HTTP do painel para listar contas, alterar perfis e excluir outras contas.
+
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -14,7 +16,7 @@ export interface UsuarioAdmin {
 }
 
 /**
- * Serviço administrativo para listar usuários e alterar o perfil entre cliente e admin.
+ * Serviço administrativo para listar usuários, alterar perfis e solicitar exclusões.
  * O token Bearer é anexado automaticamente pelo authInterceptor.
  */
 @Injectable({
@@ -28,6 +30,7 @@ export class UsuarioAdminService {
     return this.http.get<UsuarioAdmin[]>(this.apiUrl);
   }
 
+  /** Envia o perfil solicitado à API e retorna o registro atualizado para o painel. */
   alterarPapel(id: number, role: PapelUsuario): Observable<UsuarioAdmin> {
     return this.http.patch<UsuarioAdmin>(`${this.apiUrl}/${id}/role`, { role });
   }
@@ -40,6 +43,7 @@ export class UsuarioAdminService {
     return this.alterarPapel(id, 'cliente');
   }
 
+  /** Solicita a exclusão de outra conta. A API verifica a permissão e a existência de pedidos vinculados. */
   excluir(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }

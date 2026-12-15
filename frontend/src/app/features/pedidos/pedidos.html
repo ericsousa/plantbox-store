@@ -1,3 +1,5 @@
+<!-- Template do histórico da conta ativa, com confirmação pós-compra e estados de consulta, erro, vazio e lista. -->
+
 <section class="pedidos-page">
   <h1>Meus pedidos</h1>
   <p class="introducao">Acompanhe o histórico das compras realizadas na sua conta.</p>
@@ -28,6 +30,7 @@
     </div>
   } @else {
     <div class="lista-pedidos">
+      <!-- O ID mantém a identidade de cada cartão do histórico quando a lista é atualizada. -->
       @for (pedido of pedidos(); track pedido.id) {
         <article class="painel pedido">
           <!-- Cabeçalho: número e data à esquerda, selo de status à direita -->

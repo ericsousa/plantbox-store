@@ -1,3 +1,5 @@
+// Confere os contratos HTTP de criação, listagem e atualização de pedidos e a formatação dos status.
+
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

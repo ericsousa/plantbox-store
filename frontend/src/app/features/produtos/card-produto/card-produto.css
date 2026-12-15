@@ -1,4 +1,4 @@
-/* Card minimalista no estilo visual V3 */
+/* Estilos do cartão da vitrine. Mantêm ilustração, preço e botão alinhados na grade. */
 .card {
   display: flex;
   flex-direction: column;

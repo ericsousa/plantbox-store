@@ -1,3 +1,5 @@
+// Testa o envio do token, as exceções para URLs públicas ou externas e a reação a falhas de sessão e permissão.
+
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
@@ -36,6 +38,7 @@ describe('authInterceptor', () => {
   let router: Router;
   let storage: Storage;
 
+  /** Monta o interceptor com o AuthService real e um controlador HTTP que permite responder manualmente a cada chamada. */
   function configurar(comSessao = true, isAdmin = false): void {
     storage = criarStorageMemoria();
     if (comSessao) {
@@ -201,6 +204,7 @@ describe('authInterceptor', () => {
     expect(spySair).not.toHaveBeenCalled();
   });
 
+  // A resposta é entregue depois da saída para verificar se um erro antigo é ignorado pelo controle de sessão.
   it('não chama auth.sair(true) se o usuário já saiu antes da resposta 401 chegar', () => {
     const spySair = vi.spyOn(auth, 'sair');
 

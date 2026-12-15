@@ -1,3 +1,5 @@
+/* Estilos da lista de itens e do resumo da compra. */
+
 .introducao {
   margin: 8px 0 clamp(22px, 3vw, 40px);
   color: var(--texto-suave);
@@ -71,10 +73,12 @@ input {
 .total { margin: 16px 0 20px; padding-top: 16px; border-top: 1px solid var(--borda); font-size: 1.1rem; }
 .subtotal, .total strong { overflow-wrap: anywhere; }
 
+/* Empilha o resumo abaixo dos produtos quando as duas áreas deixam de caber lado a lado. */
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Ajusta a grade interna de cada item para acomodar imagem, nome e ações em telas pequenas. */
 @media (max-width: 540px) {
   li { grid-template-columns: auto minmax(0, 1fr) auto; }
   .subtotal { grid-column: 2 / -1; text-align: right; }
