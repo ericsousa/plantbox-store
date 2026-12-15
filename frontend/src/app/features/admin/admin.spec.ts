@@ -12,18 +12,67 @@ import {
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
+import { vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { API_URL } from '../../core/config/api';
 import { adminGuard } from '../../core/guards/auth.guard';
-import { AuthService } from '../../core/services/auth/auth.service';
+import { AuthService, Usuario } from '../../core/services/auth/auth.service';
 import { Produto } from '../../model/produto';
+import { PedidoAdmin } from '../pedidos/services/pedido.service';
 import { Admin } from './admin';
+import { UsuarioAdmin } from './services/usuario-admin.service';
 
 describe('Admin', () => {
   let fixture: ComponentFixture<Admin>;
   let component: Admin;
   let httpMock: HttpTestingController;
+  let usuarioAtual: ReturnType<typeof signal<Usuario | null>>;
+  let ehAdminAtual: ReturnType<typeof signal<boolean>>;
+  let revogarAcessoAdminSpy: ReturnType<typeof vi.fn>;
   const baseUrl = `${API_URL}/produtos`;
+  const pedidosUrl = `${API_URL}/pedidos`;
+  const usuariosUrl = `${API_URL}/usuarios`;
+
+  const pedidosAdminExemplo: PedidoAdmin[] = [
+    {
+      id: 101,
+      total: 59.8,
+      status: 'PENDENTE',
+      criadoEm: '2026-04-20T15:00:00.000Z',
+      cliente: { id: 2, nome: 'Maria Silva', email: 'maria@plantbox.com' },
+      itens: [
+        {
+          produtoId: 1,
+          nome: 'Samambaia',
+          imagemUrl: '',
+          quantidade: 2,
+          precoUnitario: 29.9,
+        },
+      ],
+    },
+    {
+      id: 102,
+      total: 35,
+      status: 'ENVIADO',
+      criadoEm: '2026-04-19T10:30:00.000Z',
+      cliente: { id: 3, nome: 'João Souza', email: 'joao@plantbox.com' },
+      itens: [],
+    },
+    {
+      id: 103,
+      total: 42,
+      status: 'FINALIZADO',
+      criadoEm: '2026-04-18T09:00:00.000Z',
+      cliente: { id: 4, nome: 'Ana Legado', email: 'ana@plantbox.com' },
+      itens: [],
+    },
+  ];
+
+  const usuariosAdminExemplo: UsuarioAdmin[] = [
+    { id: 1, nome: 'Admin Chefe', email: 'admin@plantbox.com', role: 'admin' },
+    { id: 2, nome: 'Maria Silva', email: 'maria@plantbox.com', role: 'cliente' },
+    { id: 3, nome: 'Carlos Admin', email: 'carlos@plantbox.com', role: 'admin' },
+  ];
 
   const produtosExemplo: Produto[] = [
     {
@@ -43,9 +92,36 @@ describe('Admin', () => {
   ];
 
   beforeEach(async () => {
+    usuarioAtual = signal<Usuario | null>({
+      id: 1,
+      nome: 'Admin Chefe',
+      email: 'admin@plantbox.com',
+      isAdmin: true,
+    });
+    ehAdminAtual = signal(true);
+    revogarAcessoAdminSpy = vi.fn(() => {
+      const atual = usuarioAtual();
+      if (atual) {
+        usuarioAtual.set({ ...atual, isAdmin: false });
+      }
+      ehAdminAtual.set(false);
+    });
+
     await TestBed.configureTestingModule({
       imports: [Admin],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AuthService,
+          useValue: {
+            usuario: usuarioAtual.asReadonly(),
+            ehAdmin: ehAdminAtual.asReadonly(),
+            logado: signal(true).asReadonly(),
+            revogarAcessoAdmin: revogarAcessoAdminSpy,
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Admin);
@@ -287,6 +363,278 @@ describe('Admin', () => {
     expect(component.erroAcao().toLowerCase()).toContain('zere o estoque');
     expect(fixture.nativeElement.textContent.toLowerCase()).toContain('zere o estoque');
     expect(component.confirmandoExclusaoId()).toBeNull();
+  });
+
+  it('mantém visíveis produtos com estoque zero na aba Produtos do admin', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+    fixture.detectChanges();
+
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr');
+    expect(linhas.length).toBe(2);
+    expect(linhas[1].textContent).toContain('Cacto');
+    expect(linhas[1].textContent).toContain('0');
+  });
+
+  it('carrega aba Pedidos sob demanda, mostra dados do pedido e realiza transições PENDENTE -> ENVIADO -> ENTREGUE', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+    fixture.detectChanges();
+
+    // Clica na aba Pedidos
+    const abas = fixture.nativeElement.querySelectorAll('button[role="tab"]') as NodeListOf<HTMLButtonElement>;
+    abas[1].click();
+    fixture.detectChanges();
+
+    expect(component.abaAtiva()).toBe('pedidos');
+    expect(fixture.nativeElement.textContent).toContain('Carregando pedidos...');
+
+    const reqPedidos = httpMock.expectOne(pedidosUrl);
+    expect(reqPedidos.request.method).toBe('GET');
+    reqPedidos.flush(pedidosAdminExemplo);
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain('#101');
+    expect(texto).toContain('Maria Silva');
+    expect(texto).toContain('maria@plantbox.com');
+    expect(texto).toContain('59,80');
+    expect(texto).toContain('Pendente');
+    expect(texto).toContain('Enviado');
+    expect(texto).toContain('Finalizado');
+
+    // Pedido FINALIZADO (legado) não deve ter botões de ação
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    expect(linhas[2].querySelectorAll('button').length).toBe(0);
+    expect(linhas[2].textContent).toContain('Sem ações');
+
+    // PENDENTE -> ENVIADO
+    const btnEnviar = linhas[0].querySelector('button.acao-tabela') as HTMLButtonElement;
+    expect(btnEnviar.textContent?.trim()).toBe('Enviar');
+    btnEnviar.click();
+
+    const reqEnviar = httpMock.expectOne(`${pedidosUrl}/101/status`);
+    expect(reqEnviar.request.method).toBe('PATCH');
+    expect(reqEnviar.request.body).toEqual({ status: 'ENVIADO' });
+    reqEnviar.flush({ id: 101, status: 'ENVIADO' });
+    fixture.detectChanges();
+
+    expect(component.pedidos()[0].status).toBe('ENVIADO');
+    expect(component.mensagemSucessoPedido()).toContain('#101');
+    expect(component.mensagemSucessoPedido()).toContain('Enviado');
+
+    // ENVIADO -> ENTREGUE
+    const btnEntregar = linhas[0].querySelector('button.acao-tabela') as HTMLButtonElement;
+    expect(btnEntregar.textContent?.trim()).toBe('Marcar entregue');
+    btnEntregar.click();
+
+    const reqEntregar = httpMock.expectOne(`${pedidosUrl}/101/status`);
+    expect(reqEntregar.request.method).toBe('PATCH');
+    expect(reqEntregar.request.body).toEqual({ status: 'ENTREGUE' });
+    reqEntregar.flush({ id: 101, status: 'ENTREGUE' });
+    fixture.detectChanges();
+
+    expect(component.pedidos()[0].status).toBe('ENTREGUE');
+    expect(linhas[0].querySelectorAll('button').length).toBe(0);
+  });
+
+  it('cancela pedido PENDENTE com confirmação inline e recarrega produtos pelo estorno', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('pedidos');
+    httpMock.expectOne(pedidosUrl).flush(pedidosAdminExemplo);
+    fixture.detectChanges();
+
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const btnCancelar = linhas[0].querySelector('button.perigo') as HTMLButtonElement;
+    expect(btnCancelar.textContent?.trim()).toBe('Cancelar');
+    btnCancelar.click();
+    fixture.detectChanges();
+
+    // Ainda não enviou PATCH antes da confirmação
+    httpMock.expectNone(`${pedidosUrl}/101/status`);
+    expect(component.confirmandoCancelamentoPedidoId()).toBe(101);
+
+    const btnConfirmar = linhas[0].querySelector('button.perigo') as HTMLButtonElement;
+    expect(btnConfirmar.textContent?.trim()).toBe('Confirmar cancelamento');
+    btnConfirmar.click();
+
+    const reqCancelar = httpMock.expectOne(`${pedidosUrl}/101/status`);
+    expect(reqCancelar.request.method).toBe('PATCH');
+    expect(reqCancelar.request.body).toEqual({ status: 'CANCELADO' });
+    reqCancelar.flush({ id: 101, status: 'CANCELADO' });
+
+    // Cancelamento deve recarregar GET /api/produtos para atualizar estoque estornado
+    const reqProdutosEstorno = httpMock.expectOne(baseUrl);
+    expect(reqProdutosEstorno.request.method).toBe('GET');
+    reqProdutosEstorno.flush([{ ...produtosExemplo[0], estoque: 14 }, produtosExemplo[1]]);
+    fixture.detectChanges();
+
+    expect(component.pedidos()[0].status).toBe('CANCELADO');
+    expect(component.produtos()[0].estoque).toBe(14);
+    expect(component.mensagemSucessoPedido().toLowerCase()).toContain('estorno');
+    expect(linhas[0].querySelectorAll('button').length).toBe(0);
+  });
+
+  it('exibe erro na aba Pedidos quando falha ao carregar ou atualizar status', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('pedidos');
+    httpMock
+      .expectOne(pedidosUrl)
+      .flush({ erro: 'Erro ao consultar pedidos.' }, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Erro ao consultar pedidos.');
+  });
+
+  it('carrega aba Usuários, identifica própria conta sem ações e promove cliente com confirmação', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+    fixture.detectChanges();
+
+    const abas = fixture.nativeElement.querySelectorAll('button[role="tab"]') as NodeListOf<HTMLButtonElement>;
+    abas[2].click();
+    fixture.detectChanges();
+
+    expect(component.abaAtiva()).toBe('usuarios');
+    const reqUsuarios = httpMock.expectOne(usuariosUrl);
+    expect(reqUsuarios.request.method).toBe('GET');
+    reqUsuarios.flush(usuariosAdminExemplo);
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain('Admin Chefe');
+    expect(texto).toContain('Maria Silva');
+    expect(texto).toContain('Carlos Admin');
+    expect(texto).toContain('maria@plantbox.com');
+    expect(texto.toLowerCase()).toContain('fazer login novamente');
+
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    // Própria conta (id 1 via AuthService) é identificada como "Você"/"Sua conta" e não possui ações
+    expect(linhas[0].textContent).toContain('Você');
+    expect(linhas[0].textContent).toContain('Sua conta');
+    expect(linhas[0].querySelectorAll('button').length).toBe(0);
+
+    // Tentativa programática na própria conta não abre confirmação nem envia HTTP
+    component.pedirConfirmacaoAlteracaoPapel(usuariosAdminExemplo[0], 'cliente');
+    expect(component.confirmandoAlteracaoUsuario()).toBeNull();
+    component.confirmarAlteracaoPapel(usuariosAdminExemplo[0], 'cliente');
+    httpMock.expectNone(`${usuariosUrl}/1/role`);
+
+    // Cliente possui botão "Promover para admin" com confirmação inline
+    const btnPromover = linhas[1].querySelector('button.acao-tabela') as HTMLButtonElement;
+    expect(btnPromover.textContent?.trim()).toBe('Promover para admin');
+    btnPromover.click();
+    fixture.detectChanges();
+
+    httpMock.expectNone(`${usuariosUrl}/2/role`);
+    expect(component.confirmandoAlteracaoUsuario()).toEqual({ id: 2, novoPapel: 'admin' });
+
+    const botoesConfirmacao = linhas[1].querySelectorAll('button.acao-tabela') as NodeListOf<HTMLButtonElement>;
+    expect(botoesConfirmacao[1].textContent?.trim()).toBe('Confirmar promoção');
+    botoesConfirmacao[1].click();
+
+    const reqPromover = httpMock.expectOne(`${usuariosUrl}/2/role`);
+    expect(reqPromover.request.method).toBe('PATCH');
+    expect(reqPromover.request.body).toEqual({ role: 'admin' });
+    reqPromover.flush({
+      id: 2,
+      nome: 'Maria Silva',
+      email: 'maria@plantbox.com',
+      role: 'admin',
+    });
+    fixture.detectChanges();
+
+    expect(component.usuarios()[1].role).toBe('admin');
+    expect(component.mensagemSucessoUsuario().toLowerCase()).toContain('login novamente');
+    // Agora como outra conta admin, oferece rebaixamento para cliente
+    const btnPosPromocao = linhas[1].querySelector('button.acao-tabela') as HTMLButtonElement;
+    expect(btnPosPromocao.textContent?.trim()).toBe('Rebaixar para cliente');
+  });
+
+  it('permite rebaixar outro administrador para cliente com confirmação clara e opção de cancelar', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('usuarios');
+    httpMock.expectOne(usuariosUrl).flush(usuariosAdminExemplo);
+    fixture.detectChanges();
+
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const linhaOutroAdmin = linhas[2];
+    const btnRebaixar = linhaOutroAdmin.querySelector('button.perigo') as HTMLButtonElement;
+    expect(btnRebaixar.textContent?.trim()).toBe('Rebaixar para cliente');
+
+    // Abre confirmação clara e verifica que cancelar não envia PATCH
+    btnRebaixar.click();
+    fixture.detectChanges();
+
+    expect(component.confirmandoAlteracaoUsuario()).toEqual({ id: 3, novoPapel: 'cliente' });
+    expect(linhaOutroAdmin.textContent).toContain('Revogar acesso admin?');
+    const botoesCancelamento = linhaOutroAdmin.querySelectorAll('button.acao-tabela') as NodeListOf<HTMLButtonElement>;
+    expect(botoesCancelamento[0].textContent?.trim()).toBe('Cancelar');
+    expect(botoesCancelamento[1].textContent?.trim()).toBe('Confirmar rebaixamento');
+
+    botoesCancelamento[0].click();
+    fixture.detectChanges();
+    expect(component.confirmandoAlteracaoUsuario()).toBeNull();
+    httpMock.expectNone(`${usuariosUrl}/3/role`);
+
+    // Abre novamente e confirma o rebaixamento
+    (linhaOutroAdmin.querySelector('button.perigo') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const btnConfirmar = linhaOutroAdmin.querySelector('button.perigo') as HTMLButtonElement;
+    expect(btnConfirmar.textContent?.trim()).toBe('Confirmar rebaixamento');
+    btnConfirmar.click();
+
+    const reqRebaixar = httpMock.expectOne(`${usuariosUrl}/3/role`);
+    expect(reqRebaixar.request.method).toBe('PATCH');
+    expect(reqRebaixar.request.body).toEqual({ role: 'cliente' });
+    reqRebaixar.flush({
+      id: 3,
+      nome: 'Carlos Admin',
+      email: 'carlos@plantbox.com',
+      role: 'cliente',
+    });
+    fixture.detectChanges();
+
+    expect(component.usuarios()[2].role).toBe('cliente');
+    expect(component.confirmandoAlteracaoUsuario()).toBeNull();
+    expect(component.mensagemSucessoUsuario().toLowerCase()).toContain('rebaixado para cliente');
+    expect(component.mensagemSucessoUsuario().toLowerCase()).toContain('próxima solicitação');
+
+    const btnPosRebaixamento = linhaOutroAdmin.querySelector('button.acao-tabela') as HTMLButtonElement;
+    expect(btnPosRebaixamento.textContent?.trim()).toBe('Promover para admin');
+  });
+
+  it('trata sessão admin revogada (403) limpando dados e chamando revogarAcessoAdmin()', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('usuarios');
+    httpMock.expectOne(usuariosUrl).flush(usuariosAdminExemplo);
+    fixture.detectChanges();
+
+    // Simula outra ação administrativa retornando 403 após a conta logada ter sido rebaixada
+    component.pedirConfirmacaoAlteracaoPapel(usuariosAdminExemplo[2], 'cliente');
+    component.confirmarAlteracaoPapel(usuariosAdminExemplo[2], 'cliente');
+
+    httpMock
+      .expectOne(`${usuariosUrl}/3/role`)
+      .flush(
+        { erro: 'Acesso permitido só para administradores' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(revogarAcessoAdminSpy).toHaveBeenCalledTimes(1);
+    expect(ehAdminAtual()).toBe(false);
+    expect(component.usuarios()).toEqual([]);
+    expect(component.pedidos()).toEqual([]);
   });
 });
 

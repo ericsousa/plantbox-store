@@ -8,10 +8,10 @@ O backend da PlantBox é uma API REST construída com **Node.js**, **Express 5**
 
 | Arquivo | Responsabilidade |
 | :--- | :--- |
-| [`server.ts`](../backend/src/server.ts) | Carrega `dotenv/config`, ativa `cors()` e `express.json()`, expõe `/api/health` e `/api/health/db`, monta os roteadores (`/api/auth`, `/api/produtos`, `/api/pedidos`) e define o middleware global de erros. Exporta `app` para a Vercel e só chama `app.listen()` fora da Vercel e de testes. |
+| [`server.ts`](../backend/src/server.ts) | Carrega `dotenv/config`, ativa `cors()` e `express.json()`, expõe `/api/health` e `/api/health/db`, monta os roteadores (`/api/auth`, `/api/produtos`, `/api/pedidos`, `/api/usuarios`) e define o middleware global de erros. Exporta `app` para a Vercel e só chama `app.listen()` fora da Vercel e de testes. |
 | [`db.ts`](../backend/src/db.ts) | Instancia um único `Pool` (`pg`) com `max: 5`, `idleTimeoutMillis: 5000`, `connectionTimeoutMillis: 5000` e `enableChannelBinding: true`. Trata erros de conexões ociosas (`pool.on('error')`) e integra `attachDatabasePool(pool)` quando rodando na Vercel. |
 | [`valores.ts`](../backend/src/valores.ts) | Define os limites compatíveis com o PostgreSQL (`MAX_INT4 = 2_147_483_647` e `MAX_CENTAVOS = 9_999_999_999`) e os validadores `estoqueValido()` e `precoValido()`. |
-| [`middlewares/auth.ts`](../backend/src/middlewares/auth.ts) | Middlewares `autenticar` (valida `Authorization: Bearer <token>` via `jwt.verify` e grava `res.locals.usuario = { id, isAdmin }`) e `somenteAdmin` (exige `res.locals.usuario?.isAdmin`). |
+| [`middlewares/auth.ts`](../backend/src/middlewares/auth.ts) | Middlewares `autenticar` (valida `Authorization: Bearer <token>` via `jwt.verify` e grava `res.locals.usuario = { id, isAdmin }`) e `somenteAdmin` (confere `isAdmin` no token e o perfil atual no banco). |
 | [`routes/auth.routes.ts`](../backend/src/routes/auth.routes.ts) | Cadastro (`POST /api/auth/cadastro`) e login (`POST /api/auth/login`), com hash `bcryptjs` (custo 10) e JWT com expiração de `1d`. |
 | [`routes/produtos.routes.ts`](../backend/src/routes/produtos.routes.ts) | Consulta pública do catálogo e CRUD administrativo com controle otimista de estoque (`estoqueEsperado`) e proteção contra exclusão de produto vendido. |
 | [`routes/pedidos.routes.ts`](../backend/src/routes/pedidos.routes.ts) | Finalização transacional de pedidos (`BEGIN` / `FOR UPDATE` / `COMMIT` / `ROLLBACK`) e histórico do usuário logado. |
@@ -37,6 +37,10 @@ O backend da PlantBox é uma API REST construída com **Node.js**, **Express 5**
 | `PUT` | `/api/produtos/:id` | Admin (`autenticar`, `somenteAdmin`) | Atualiza produto com conferência opcional de `estoqueEsperado`. |
 | `DELETE` | `/api/produtos/:id` | Admin (`autenticar`, `somenteAdmin`) | Exclui produto ainda não vendido. |
 | `POST` | `/api/pedidos` | Autenticado (`autenticar`) | Registra pedido, valida preços/estoque e baixa estoque na mesma transação. |
+| `GET` | `/api/pedidos` | Admin | Lista pedidos com itens e dados do cliente. |
+| `PATCH` | `/api/pedidos/:id/status` | Admin | Envia ou cancela um pedido pendente ou confirma a entrega de um enviado. |
+| `GET` | `/api/usuarios` | Admin | Lista ID, nome, e-mail e perfil. |
+| `PATCH` | `/api/usuarios/:id/role` | Admin | Alterna o perfil de outra conta entre cliente e administrador. |
 | `GET` | `/api/pedidos/meus` | Autenticado (`autenticar`) | Retorna histórico de pedidos do usuário autenticado (mais recente primeiro). |
 
 ---
@@ -139,6 +143,15 @@ Formato JSON retornado para cada produto (`preco::float as preco, imagem_url as 
 
 ---
 
+### Administração de pedidos e usuários
+
+Estas rotas exigem `autenticar` e `somenteAdmin`.
+
+- `GET /api/pedidos` retorna todos os pedidos no formato do histórico, com `cliente` contendo ID, nome e e-mail.
+- `PATCH /api/pedidos/:id/status` recebe `{"status":"ENVIADO"}`, por exemplo. Um pedido pendente pode ser enviado ou cancelado. O cancelamento repõe o estoque na mesma transação. Após o envio, só é possível confirmar a entrega. Pedidos antigos marcados como `FINALIZADO` permanecem encerrados.
+- `GET /api/usuarios` retorna uma lista com `id`, `nome`, `email` e `role`.
+- `PATCH /api/usuarios/:id/role` aceita `{"role":"admin"}` ou `{"role":"cliente"}` para outra conta. A promoção exige novo login. Após o rebaixamento, a API devolve `403` na próxima requisição administrativa mesmo com o JWT anterior.
+
 ### 4. Pedidos (`/api/pedidos`)
 
 #### `POST /api/pedidos` *(usuário autenticado)*
@@ -163,13 +176,13 @@ Formato JSON retornado para cada produto (`preco::float as preco, imagem_url as 
        "precoAtual": 95
      }
      ```
-  5. **Cálculo seguro e gravação**: soma o total em **centavos inteiros** (verificando `totalCentavos <= MAX_CENTAVOS`), insere o pedido (`status` padrão `'FINALIZADO'`), insere cada item em `itens_pedido` com o `preco_unitario` do banco, baixa `estoque = estoque - quantidade` e finaliza com **`COMMIT`**. Em qualquer exceção, executa `ROLLBACK` e sempre libera a conexão no `finally` (`client.release()`).
+  5. **Cálculo seguro e gravação**: soma o total em **centavos inteiros** (verificando `totalCentavos <= MAX_CENTAVOS`), insere o pedido (`status` padrão `'PENDENTE'`), insere cada item em `itens_pedido` com o `preco_unitario` do banco, baixa `estoque = estoque - quantidade` e finaliza com **`COMMIT`**. Em qualquer exceção, executa `ROLLBACK` e sempre libera a conexão no `finally` (`client.release()`).
 - **Resposta de sucesso (`201 Created`)**:
   ```json
   {
     "id": 42,
     "total": 179.8,
-    "status": "FINALIZADO",
+    "status": "PENDENTE",
     "criadoEm": "2026-04-15T12:00:00.000Z"
   }
   ```
@@ -183,7 +196,7 @@ Formato JSON retornado para cada produto (`preco::float as preco, imagem_url as 
     {
       "id": 42,
       "total": 179.8,
-      "status": "FINALIZADO",
+      "status": "PENDENTE",
       "criadoEm": "2026-04-15T12:00:00.000Z",
       "itens": [
         {
@@ -223,15 +236,15 @@ Formato JSON retornado para cada produto (`preco::float as preco, imagem_url as 
 | `400` | Dados inválidos, ID inválido, limite excedido ou JSON malformado. |
 | `401` | Sem token Bearer, token inválido/expirado ou e-mail/senha incorretos. |
 | `403` | Usuário autenticado, mas sem perfil de administrador (`isAdmin = false`). |
-| `404` | Produto não encontrado (na consulta, edição, exclusão ou checkout). |
-| `409` | Conflito de regra de negócio: e-mail já cadastrado, estoque insuficiente, `PRECO_ALTERADO`, `ESTOQUE_ALTERADO` ou exclusão de produto já vendido (`23503`/`23001`). |
+| `404` | Produto, pedido ou usuário não encontrado. |
+| `409` | Conflito de status do pedido, perfil já atribuído, e-mail já cadastrado, estoque insuficiente, `PRECO_ALTERADO`, `ESTOQUE_ALTERADO` ou exclusão de produto já vendido (`23503`/`23001`). |
 | `500` | Erro interno inesperado no servidor (ex.: banco indisponível ou `JWT_SECRET` ausente). |
 
 ---
 
 ## Testes automatizados da API
 
-Executados com `npm test` em `backend/` (`tsx --test tests/api.test.ts`). A suíte possui **12 testes** isolados usando o `node:test` nativo e mocks de `pool.query` e `pool.connect` (não precisa de banco de dados real para rodar):
+Executados com `npm test` em `backend/` (`tsx --test tests/api.test.ts`). A suíte possui **27 testes** isolados usando o `node:test` nativo e mocks de `pool.query` e `pool.connect` (não precisa de banco de dados real para rodar):
 
 1. `POST /api/pedidos` rejeita item inválido misturado com válido (`400`) sem abrir conexão com o banco.
 2. `GET`/`PUT`/`DELETE /api/produtos/:id` rejeitam IDs inválidos (`abc`, `0`, `-3`, `1.5`, overflow) com `400` e mantêm `404` para inexistente.
@@ -245,3 +258,5 @@ Executados com `npm test` em `backend/` (`tsx --test tests/api.test.ts`). A suí
 10. `DELETE /api/produtos/:id` trata os códigos PostgreSQL `23503` e `23001` como `409` orientando zerar o estoque.
 11. `POST /api/auth/cadastro` rejeita nome com mais de 120 caracteres ou e-mail com mais de 180 caracteres (`400`).
 12. `POST /api/produtos` rejeita nome com mais de 150 caracteres ou preço com 3 casas decimais (`400`).
+
+Os testes administrativos também cobrem a listagem de pedidos e usuários, as mudanças de status, a reposição de estoque e os limites de acesso. Para a alteração de perfil, a suíte verifica promoção, rebaixamento, rejeição de mudanças na própria conta, revogação de tokens antigos e revalidação da permissão após o bloqueio das linhas.

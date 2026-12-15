@@ -23,7 +23,10 @@ CREATE TABLE IF NOT EXISTS pedidos (
   id SERIAL PRIMARY KEY,
   usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
   total NUMERIC(10, 2) NOT NULL CHECK (total >= 0),
-  status VARCHAR(30) NOT NULL DEFAULT 'FINALIZADO',
+  status VARCHAR(30) NOT NULL DEFAULT 'PENDENTE'
+    CONSTRAINT pedidos_status_check CHECK (
+      status IN ('PENDENTE', 'ENVIADO', 'ENTREGUE', 'CANCELADO', 'FINALIZADO')
+    ),
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -37,6 +40,9 @@ CREATE TABLE IF NOT EXISTS itens_pedido (
 
 CREATE INDEX IF NOT EXISTS idx_pedidos_usuario_id
   ON pedidos (usuario_id, criado_em DESC);
+
+CREATE INDEX IF NOT EXISTS idx_pedidos_criado_em
+  ON pedidos (criado_em DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_itens_pedido_pedido_id
   ON itens_pedido (pedido_id);

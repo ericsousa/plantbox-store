@@ -3,6 +3,8 @@
 
 import { Request, Response, NextFunction } from "express";
 import jwt from 'jsonwebtoken';
+import { pool } from '../db';
+import { MAX_INT4 } from '../valores';
 
 // Dados guardados dentro do token
 export interface UsuarioToken {
@@ -38,12 +40,28 @@ export function autenticar(req: Request, res: Response, next: NextFunction){
     }
 }
 
-// Só deixa passar administradores (usar sempre depois do autenticar)
-// 403 = sabemos quem é o usuário, mas ele não tem permissão
-export function somenteAdmin(_req: Request, res: Response, next: NextFunction) {
-    if (!res.locals.usuario?.isAdmin) {
+// Só deixa passar administradores (usar sempre depois do autenticar).
+// Confere o crachá (JWT) e também o perfil atual no banco:
+// - quem foi promovido continua precisando fazer novo login (JWT antigo tem isAdmin = false);
+// - quem foi rebaixado perde o acesso imediatamente (mesmo com JWT antigo de admin).
+// 403 = sabemos quem é o usuário, mas ele não tem permissão.
+export async function somenteAdmin(_req: Request, res: Response, next: NextFunction) {
+    const usuario = res.locals.usuario as UsuarioToken | undefined;
+
+    if (!usuario?.isAdmin || !Number.isSafeInteger(usuario.id) || usuario.id <= 0 || usuario.id > MAX_INT4) {
         res.status(403).json({ erro: 'Acesso permitido só para administradores' });
         return;
     }
+
+    const { rows } = await pool.query<{ role: string }>(
+        'SELECT role FROM usuarios WHERE id = $1',
+        [usuario.id],
+    );
+
+    if (rows[0]?.role !== 'admin') {
+        res.status(403).json({ erro: 'Acesso permitido só para administradores' });
+        return;
+    }
+
     next();
 }

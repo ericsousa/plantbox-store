@@ -36,13 +36,13 @@ describe('authInterceptor', () => {
   let router: Router;
   let storage: Storage;
 
-  function configurar(comSessao = true): void {
+  function configurar(comSessao = true, isAdmin = false): void {
     storage = criarStorageMemoria();
     if (comSessao) {
       storage.setItem('plantbox_token', 'token-teste');
       storage.setItem(
         'plantbox_usuario',
-        JSON.stringify({ id: 1, nome: 'Ana', email: 'ana@teste.com', isAdmin: false }),
+        JSON.stringify({ id: 1, nome: 'Ana', email: 'ana@teste.com', isAdmin }),
       );
     }
     vi.stubGlobal('localStorage', storage);
@@ -50,7 +50,10 @@ describe('authInterceptor', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'login', component: RotaDummy }]),
+        provideRouter([
+          { path: 'login', component: RotaDummy },
+          { path: 'produtos', component: RotaDummy },
+        ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -141,8 +144,9 @@ describe('authInterceptor', () => {
     expect(auth.usuario()).toBeNull();
   });
 
-  it('não chama auth.sair() em erros 403 ou 500 de rotas protegidas', () => {
+  it('não chama auth.sair() nem revogarAcessoAdmin() em 403 de cliente comum ou 500', () => {
     const spySair = vi.spyOn(auth, 'sair');
+    const spyRevogar = vi.spyOn(auth, 'revogarAcessoAdmin');
 
     http.get(`${API_URL}/pedidos`).subscribe({ error: () => {} });
     const req403 = httpMock.expectOne(`${API_URL}/pedidos`);
@@ -153,7 +157,36 @@ describe('authInterceptor', () => {
     req500.flush({ erro: 'Erro interno' }, { status: 500, statusText: 'Server Error' });
 
     expect(spySair).not.toHaveBeenCalled();
+    expect(spyRevogar).not.toHaveBeenCalled();
     expect(auth.logado()).toBe(true);
+  });
+
+  it('revoga acesso admin e redireciona para /produtos quando sessão admin recebe 403', () => {
+    configurar(true, true);
+    const spySair = vi.spyOn(auth, 'sair');
+    const spyRevogar = vi.spyOn(auth, 'revogarAcessoAdmin');
+    const spyNavigate = vi.spyOn(router, 'navigate');
+
+    http.get(`${API_URL}/usuarios`).subscribe({ error: () => {} });
+    const req1 = httpMock.expectOne(`${API_URL}/usuarios`);
+    http.get(`${API_URL}/pedidos`).subscribe({ error: () => {} });
+    const req2 = httpMock.expectOne(`${API_URL}/pedidos`);
+
+    req1.flush(
+      { erro: 'Acesso permitido só para administradores' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    req2.flush(
+      { erro: 'Acesso permitido só para administradores' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(spySair).not.toHaveBeenCalled();
+    expect(spyRevogar).toHaveBeenCalledTimes(1);
+    expect(spyNavigate).toHaveBeenCalledWith(['/produtos']);
+    expect(auth.logado()).toBe(true);
+    expect(auth.ehAdmin()).toBe(false);
+    expect(JSON.parse(storage.getItem('plantbox_usuario') ?? '{}').isAdmin).toBe(false);
   });
 
   it('não chama auth.sair(true) quando visitante recebe 401 sem token ativo', () => {

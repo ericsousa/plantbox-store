@@ -128,7 +128,7 @@ sequenceDiagram
    - Valida o payload antes de conectar ao banco e agrupa itens repetidos.
    - Abre transação (`BEGIN`) e trava os produtos ordenados por `id` (`SELECT ... ORDER BY id FOR UPDATE`).
    - Confere existência (`404`), estoque suficiente (`409` com `disponivel`) e `precoEsperado` (`409` com `codigo: 'PRECO_ALTERADO'` e `precoAtual`).
-   - Soma o total em centavos inteiros, grava `pedidos` (`status = 'FINALIZADO'`), grava `itens_pedido` com o `preco_unitario` do banco, baixa `produtos.estoque` e confirma com `COMMIT`.
+   - Soma o total em centavos inteiros, grava `pedidos` (`status = 'PENDENTE'`), grava `itens_pedido` com o `preco_unitario` do banco, baixa `produtos.estoque` e confirma com `COMMIT`.
 5. **Resultado na tela**:
    - **Sucesso (`201`)**: limpa o carrinho e navega para `/pedidos` enviando `state: { pedidoCriadoId: pedido.id }`.
    - **Conflito (`409` ou `404`)**: mostra a mensagem de erro (ex.: preço alterado ou estoque disponível) e chama `conferirProdutos()` para atualizar os valores no carrinho — o cliente revisa e decide se confirma novamente.
@@ -222,3 +222,10 @@ sequenceDiagram
    - Exige confirmação inline na linha da tabela (*Cancelar* / *Confirmar exclusão*).
    - Se o produto nunca foi vendido, `DELETE /api/produtos/:id` devolve `204` e remove a linha da tabela.
    - Se o produto já aparece em algum pedido, a restrição `ON DELETE RESTRICT` do PostgreSQL gera `23503` ou `23001`; a API devolve `409` e o painel orienta o administrador a editar o produto e zerar o estoque em vez de excluí-lo.
+
+### Demonstração das abas do administrador
+
+1. Compre a última unidade de uma planta. Recarregue o catálogo e confirme que ela continua disponível para edição apenas na lista administrativa.
+2. Em **Pedidos**, cancele a compra pendente e confira a reposição na aba **Produtos** e na vitrine. Em uma segunda compra, marque o envio e a entrega e confira o resultado em **Meus pedidos**.
+3. Em **Usuários**, promova uma conta de teste. Em outro navegador, entre nessa conta e abra o painel.
+4. Na sessão original, devolva à conta de teste o perfil de cliente. Na outra sessão, tente recarregar a lista de usuários. A API deve negar o acesso com `403` mesmo antes de o token expirar.

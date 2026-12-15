@@ -6,10 +6,13 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { API_URL } from '../../../core/config/api';
 import {
+  formatarStatusPedido,
   ItemPedidoEnvio,
+  PedidoAdmin,
   PedidoCriado,
   PedidoHistorico,
   PedidoService,
+  PedidoStatusAtualizado,
 } from './pedido.service';
 
 describe('PedidoService', () => {
@@ -123,5 +126,61 @@ describe('PedidoService', () => {
       .flush({ erro: 'Erro interno' }, { status: 500, statusText: 'Server Error' });
 
     expect(erroListagem?.status).toBe(500);
+  });
+
+  it('busca GET /api/pedidos para administração retornando pedidos com cliente', () => {
+    const pedidosAdmin: PedidoAdmin[] = [
+      {
+        id: 50,
+        total: 89.9,
+        status: 'PENDENTE',
+        criadoEm: '2026-04-20T12:00:00.000Z',
+        cliente: { id: 7, nome: 'Ana', email: 'ana@plantbox.com' },
+        itens: [
+          {
+            produtoId: 1,
+            nome: 'Samambaia',
+            imagemUrl: '',
+            quantidade: 1,
+            precoUnitario: 89.9,
+          },
+        ],
+      },
+    ];
+
+    let resultado: PedidoAdmin[] | undefined;
+    service.listarTodosAdmin().subscribe((res) => {
+      resultado = res;
+    });
+
+    const req = httpMock.expectOne(baseUrl);
+    expect(req.request.method).toBe('GET');
+    req.flush(pedidosAdmin);
+
+    expect(resultado).toEqual(pedidosAdmin);
+  });
+
+  it('envia PATCH /api/pedidos/:id/status com novo status e retorna { id, status }', () => {
+    let resultado: PedidoStatusAtualizado | undefined;
+    service.atualizarStatus(50, 'ENVIADO').subscribe((res) => {
+      resultado = res;
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/50/status`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ status: 'ENVIADO' });
+    req.flush({ id: 50, status: 'ENVIADO' });
+
+    expect(resultado).toEqual({ id: 50, status: 'ENVIADO' });
+  });
+
+  it('formata rótulos de status de pedido em PT-BR incluindo FINALIZADO legado', () => {
+    expect(formatarStatusPedido('PENDENTE')).toBe('Pendente');
+    expect(formatarStatusPedido('ENVIADO')).toBe('Enviado');
+    expect(formatarStatusPedido('ENTREGUE')).toBe('Entregue');
+    expect(formatarStatusPedido('CANCELADO')).toBe('Cancelado');
+    expect(formatarStatusPedido('FINALIZADO')).toBe('Finalizado');
+    expect(formatarStatusPedido('  enviado ')).toBe('Enviado');
+    expect(formatarStatusPedido('OUTRO')).toBe('OUTRO');
   });
 });
