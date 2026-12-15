@@ -50,6 +50,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (erro instanceof HttpErrorResponse && erro.status === 401 && !rotaAuthPublica && token && auth.token() === token) {
         auth.sair(true);
       }
+
+      // Se uma sessão marcada como admin receber 403, o perfil administrativo foi revogado no backend.
+      // Atualiza o estado local para cliente e redireciona para fora de /admin sem derrubar a sessão comum.
+      if (
+        erro instanceof HttpErrorResponse &&
+        erro.status === 403 &&
+        !rotaAuthPublica &&
+        token &&
+        auth.token() === token &&
+        auth.ehAdmin()
+      ) {
+        auth.revogarAcessoAdmin();
+      }
       return throwError(() => erro);
     }),
   );

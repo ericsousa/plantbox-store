@@ -71,6 +71,35 @@ describe('ListaProdutos', () => {
     expect(el.textContent).toContain('Jiboia');
   });
 
+  it('oculta produtos com estoque zero na vitrine pública via filtro Angular', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(`${API_URL}/produtos`).flush([
+      { id: 1, nome: 'Samambaia', preco: 45, imagemUrl: '', estoque: 5 },
+      { id: 2, nome: 'Cacto Esgotado', preco: 20, imagemUrl: '', estoque: 0 },
+      { id: 3, nome: 'Jiboia', preco: 38.5, imagemUrl: '', estoque: 1 },
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.produtosDisponiveis().map((p) => p.id)).toEqual([1, 3]);
+    expect(el.querySelectorAll('app-card-produto').length).toBe(2);
+    expect(el.textContent).toContain('Samambaia');
+    expect(el.textContent).toContain('Jiboia');
+    expect(el.textContent).not.toContain('Cacto Esgotado');
+  });
+
+  it('exibe estado vazio quando todos os produtos retornados têm estoque zero', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(`${API_URL}/produtos`).flush([
+      { id: 1, nome: 'Cacto Esgotado', preco: 20, imagemUrl: '', estoque: 0 },
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('app-card-produto').length).toBe(0);
+    expect(el.textContent).toContain('Nenhuma planta disponível no momento.');
+  });
+
   it('exibe mensagem de catálogo vazio quando a API retorna lista vazia', () => {
     fixture.detectChanges();
     const req = httpMock.expectOne(`${API_URL}/produtos`);

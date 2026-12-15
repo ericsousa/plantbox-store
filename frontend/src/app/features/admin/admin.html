@@ -1,178 +1,352 @@
 <section class="admin-page">
   <h1>Painel administrativo</h1>
-  <p class="introducao">Gerencie os produtos cadastrados na PlantBox.</p>
+  <p class="introducao">Gerencie os produtos, pedidos e usuários da PlantBox.</p>
 
-  <div class="layout-admin">
-    <!-- Formulário único à esquerda para cadastrar ou editar produto -->
-    <form class="painel suave form-card" (ngSubmit)="salvar()" novalidate>
-      <h2>{{ editandoId() === null ? 'Novo produto' : 'Editar produto #' + editandoId() }}</h2>
+  <!-- Navegação por abas internas (sem alterar rotas) -->
+  <nav class="abas" role="tablist" aria-label="Seções administrativas">
+    <button
+      type="button"
+      role="tab"
+      class="aba"
+      [class.ativa]="abaAtiva() === 'produtos'"
+      [attr.aria-selected]="abaAtiva() === 'produtos'"
+      (click)="selecionarAba('produtos')"
+    >
+      Produtos
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="aba"
+      [class.ativa]="abaAtiva() === 'pedidos'"
+      [attr.aria-selected]="abaAtiva() === 'pedidos'"
+      (click)="selecionarAba('pedidos')"
+    >
+      Pedidos
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="aba"
+      [class.ativa]="abaAtiva() === 'usuarios'"
+      [attr.aria-selected]="abaAtiva() === 'usuarios'"
+      (click)="selecionarAba('usuarios')"
+    >
+      Usuários
+    </button>
+  </nav>
 
-      <div class="campo">
-        <label for="admin-nome">Nome</label>
-        <input
-          id="admin-nome"
-          name="nome"
-          type="text"
-          maxlength="150"
-          [(ngModel)]="form.nome"
-          placeholder="Ex.: Samambaia"
-          required
-        />
-      </div>
+  <!-- Aba 1: Produtos (CRUD preservado, incluindo itens com estoque zero) -->
+  @if (abaAtiva() === 'produtos') {
+    <div class="layout-admin" role="tabpanel" aria-label="Gestão de produtos">
+      <!-- Formulário único à esquerda para cadastrar ou editar produto -->
+      <form class="painel suave form-card" (ngSubmit)="salvar()" novalidate>
+        <h2>{{ editandoId() === null ? 'Novo produto' : 'Editar produto #' + editandoId() }}</h2>
 
-      <div class="campo">
-        <label for="admin-preco">Preço (R$)</label>
-        <input
-          id="admin-preco"
-          name="preco"
-          type="number"
-          step="0.01"
-          min="0"
-          [(ngModel)]="form.preco"
-          placeholder="29,90"
-          required
-        />
-      </div>
+        <div class="campo">
+          <label for="admin-nome">Nome</label>
+          <input
+            id="admin-nome"
+            name="nome"
+            type="text"
+            maxlength="150"
+            [(ngModel)]="form.nome"
+            placeholder="Ex.: Samambaia"
+            required
+          />
+        </div>
 
-      <div class="campo">
-        <label for="admin-estoque">Estoque</label>
-        <input
-          id="admin-estoque"
-          name="estoque"
-          type="number"
-          step="1"
-          min="0"
-          [(ngModel)]="form.estoque"
-          placeholder="12"
-          required
-        />
-      </div>
+        <div class="campo">
+          <label for="admin-preco">Preço (R$)</label>
+          <input
+            id="admin-preco"
+            name="preco"
+            type="number"
+            step="0.01"
+            min="0"
+            [(ngModel)]="form.preco"
+            placeholder="29,90"
+            required
+          />
+        </div>
 
-      <div class="campo">
-        <label for="admin-imagem">URL da imagem</label>
-        <input
-          id="admin-imagem"
-          name="imagemUrl"
-          type="url"
-          [(ngModel)]="form.imagemUrl"
-          placeholder="https://..."
-        />
-      </div>
+        <div class="campo">
+          <label for="admin-estoque">Estoque</label>
+          <input
+            id="admin-estoque"
+            name="estoque"
+            type="number"
+            step="1"
+            min="0"
+            [(ngModel)]="form.estoque"
+            placeholder="12"
+            required
+          />
+        </div>
 
-      @if (erroFormulario()) {
-        <p class="alerta erro erro-form" role="alert">{{ erroFormulario() }}</p>
-      }
+        <div class="campo">
+          <label for="admin-imagem">URL da imagem</label>
+          <input
+            id="admin-imagem"
+            name="imagemUrl"
+            type="url"
+            [(ngModel)]="form.imagemUrl"
+            placeholder="https://..."
+          />
+        </div>
 
-      <button type="submit" class="btn btn-primario btn-largo acao-form" [disabled]="salvando()">
-        @if (salvando()) {
-          Salvando...
-        } @else if (editandoId() === null) {
-          Cadastrar
-        } @else {
-          Salvar alterações
+        @if (erroFormulario()) {
+          <p class="alerta erro erro-form" role="alert">{{ erroFormulario() }}</p>
         }
-      </button>
 
-      @if (editandoId() !== null) {
-        <button
-          type="button"
-          class="link cancelar-edicao"
-          [disabled]="salvando()"
-          (click)="cancelarEdicao()"
-        >
-          Cancelar
+        <button type="submit" class="btn btn-primario btn-largo acao-form" [disabled]="salvando()">
+          @if (salvando()) {
+            Salvando...
+          } @else if (editandoId() === null) {
+            Cadastrar
+          } @else {
+            Salvar alterações
+          }
         </button>
-      }
-    </form>
 
-    <!-- Gestão de produtos cadastrados à direita -->
-    <section class="painel gestao" aria-label="Produtos cadastrados">
+        @if (editandoId() !== null) {
+          <button
+            type="button"
+            class="link cancelar-edicao"
+            [disabled]="salvando()"
+            (click)="cancelarEdicao()"
+          >
+            Cancelar
+          </button>
+        }
+      </form>
+
+      <!-- Gestão de produtos cadastrados à direita -->
+      <section class="painel gestao" aria-label="Produtos cadastrados">
+        <div class="gestao-topo">
+          <h2>Produtos cadastrados</h2>
+          <button
+            type="button"
+            class="link"
+            [disabled]="carregando()"
+            (click)="carregarProdutos()"
+          >
+            Atualizar
+          </button>
+        </div>
+
+        @if (mensagemSucesso()) {
+          <p class="alerta sucesso" role="status">{{ mensagemSucesso() }}</p>
+        }
+
+        @if (erroAcao()) {
+          <p class="alerta erro" role="alert">{{ erroAcao() }}</p>
+        }
+
+        @if (carregando()) {
+          <p class="estado">Carregando produtos...</p>
+        } @else if (erroLista()) {
+          <div class="estado alerta erro" role="alert">
+            <p>{{ erroLista() }}</p>
+            <button type="button" class="btn btn-primario" (click)="carregarProdutos()">
+              Tentar novamente
+            </button>
+          </div>
+        } @else if (produtos().length === 0) {
+          <p class="estado">Nenhum produto cadastrado.</p>
+        } @else {
+          <table class="sheet">
+            <thead>
+              <tr>
+                <th>Produto</th>
+                <th>Preço</th>
+                <th>Estoque</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (produto of produtos(); track produto.id) {
+                <tr [class.editando]="editandoId() === produto.id">
+                  <td class="celula-produto">
+                    <app-imagem-produto [nome]="produto.nome" [imagemUrl]="produto.imagemUrl" />
+                    <span>{{ produto.nome }}</span>
+                  </td>
+                  <td class="celula-preco">{{ produto.preco | currency:'BRL' }}</td>
+                  <td class="celula-estoque" data-label="Estoque">{{ produto.estoque }}</td>
+                  <td class="celula-acoes">
+                    <div class="acoes">
+                      @if (confirmandoExclusaoId() === produto.id) {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="excluindoId() === produto.id"
+                          (click)="cancelarExclusao()"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="excluindoId() === produto.id"
+                          (click)="confirmarExclusao(produto)"
+                        >
+                          {{ excluindoId() === produto.id ? 'Excluindo...' : 'Confirmar exclusão' }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="excluindoId() === produto.id"
+                          (click)="iniciarEdicao(produto)"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="excluindoId() !== null"
+                          (click)="pedirConfirmacaoExclusao(produto.id)"
+                        >
+                          Excluir
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    </div>
+  }
+
+  <!-- Aba 2: Pedidos -->
+  @if (abaAtiva() === 'pedidos') {
+    <section class="painel gestao" role="tabpanel" aria-label="Pedidos da loja">
       <div class="gestao-topo">
-        <h2>Produtos cadastrados</h2>
+        <h2>Pedidos</h2>
         <button
           type="button"
           class="link"
-          [disabled]="carregando()"
-          (click)="carregarProdutos()"
+          [disabled]="carregandoPedidos()"
+          (click)="carregarPedidos()"
         >
           Atualizar
         </button>
       </div>
 
-      @if (mensagemSucesso()) {
-        <p class="alerta sucesso" role="status">{{ mensagemSucesso() }}</p>
+      @if (mensagemSucessoPedido()) {
+        <p class="alerta sucesso" role="status">{{ mensagemSucessoPedido() }}</p>
       }
 
-      @if (erroAcao()) {
-        <p class="alerta erro" role="alert">{{ erroAcao() }}</p>
+      @if (erroAcaoPedido()) {
+        <p class="alerta erro" role="alert">{{ erroAcaoPedido() }}</p>
       }
 
-      @if (carregando()) {
-        <p class="estado">Carregando produtos...</p>
-      } @else if (erroLista()) {
+      @if (carregandoPedidos()) {
+        <p class="estado">Carregando pedidos...</p>
+      } @else if (erroPedidos()) {
         <div class="estado alerta erro" role="alert">
-          <p>{{ erroLista() }}</p>
-          <button type="button" class="btn btn-primario" (click)="carregarProdutos()">
+          <p>{{ erroPedidos() }}</p>
+          <button type="button" class="btn btn-primario" (click)="carregarPedidos()">
             Tentar novamente
           </button>
         </div>
-      } @else if (produtos().length === 0) {
-        <p class="estado">Nenhum produto cadastrado.</p>
+      } @else if (pedidos().length === 0) {
+        <p class="estado">Nenhum pedido registrado.</p>
       } @else {
         <table class="sheet">
           <thead>
             <tr>
-              <th>Produto</th>
-              <th>Preço</th>
-              <th>Estoque</th>
+              <th>Pedido</th>
+              <th>Cliente</th>
+              <th>Data</th>
+              <th>Total</th>
+              <th>Status</th>
               <th>Ações</th>
             </tr>
           </thead>
           <tbody>
-            @for (produto of produtos(); track produto.id) {
-              <tr [class.editando]="editandoId() === produto.id">
-                <td class="celula-produto">
-                  <app-imagem-produto [nome]="produto.nome" [imagemUrl]="produto.imagemUrl" />
-                  <span>{{ produto.nome }}</span>
+            @for (pedido of pedidos(); track pedido.id) {
+              @let statusAtual = statusPedidoNormalizado(pedido.status);
+              <tr>
+                <td class="celula-destaque">
+                  <strong>#{{ pedido.id }}</strong>
                 </td>
-                <td class="celula-preco">{{ produto.preco | currency:'BRL' }}</td>
-                <td class="celula-estoque">{{ produto.estoque }}</td>
+                <td class="celula-cliente" data-label="Cliente">
+                  <span class="nome-primario">{{ pedido.cliente.nome }}</span>
+                  <span class="subtexto">{{ pedido.cliente.email }}</span>
+                </td>
+                <td class="celula-data" data-label="Data">
+                  {{ pedido.criadoEm | date:'dd/MM/yyyy · HH:mm' }}
+                </td>
+                <td class="celula-preco" data-label="Total">
+                  {{ pedido.total | currency:'BRL' }}
+                </td>
+                <td data-label="Status">
+                  <span class="pill" [attr.data-status]="statusAtual">
+                    {{ statusPedidoFormatado(pedido.status) }}
+                  </span>
+                </td>
                 <td class="celula-acoes">
                   <div class="acoes">
-                    @if (confirmandoExclusaoId() === produto.id) {
+                    @if (statusAtual === 'PENDENTE') {
+                      @if (confirmandoCancelamentoPedidoId() === pedido.id) {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="atualizandoPedidoId() === pedido.id"
+                          (click)="desistirCancelamentoPedido()"
+                        >
+                          Voltar
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="atualizandoPedidoId() === pedido.id"
+                          (click)="atualizarStatusPedido(pedido, 'CANCELADO')"
+                        >
+                          {{
+                            atualizandoPedidoId() === pedido.id
+                              ? 'Cancelando...'
+                              : 'Confirmar cancelamento'
+                          }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="atualizandoPedidoId() !== null"
+                          (click)="atualizarStatusPedido(pedido, 'ENVIADO')"
+                        >
+                          {{ atualizandoPedidoId() === pedido.id ? 'Atualizando...' : 'Enviar' }}
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="atualizandoPedidoId() !== null"
+                          (click)="pedirConfirmacaoCancelamentoPedido(pedido.id)"
+                        >
+                          Cancelar
+                        </button>
+                      }
+                    } @else if (statusAtual === 'ENVIADO') {
                       <button
                         type="button"
                         class="acao-tabela"
-                        [disabled]="excluindoId() === produto.id"
-                        (click)="cancelarExclusao()"
+                        [disabled]="atualizandoPedidoId() !== null"
+                        (click)="atualizarStatusPedido(pedido, 'ENTREGUE')"
                       >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        class="acao-tabela perigo"
-                        [disabled]="excluindoId() === produto.id"
-                        (click)="confirmarExclusao(produto)"
-                      >
-                        {{ excluindoId() === produto.id ? 'Excluindo...' : 'Confirmar exclusão' }}
+                        {{
+                          atualizandoPedidoId() === pedido.id
+                            ? 'Atualizando...'
+                            : 'Marcar entregue'
+                        }}
                       </button>
                     } @else {
-                      <button
-                        type="button"
-                        class="acao-tabela"
-                        [disabled]="excluindoId() === produto.id"
-                        (click)="iniciarEdicao(produto)"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        class="acao-tabela perigo"
-                        [disabled]="excluindoId() !== null"
-                        (click)="pedirConfirmacaoExclusao(produto.id)"
-                      >
-                        Excluir
-                      </button>
+                      <!-- ENTREGUE, CANCELADO e FINALIZADO (legado) são estados terminais -->
+                      <span class="subtexto">Sem ações</span>
                     }
                   </div>
                 </td>
@@ -182,5 +356,154 @@
         </table>
       }
     </section>
-  </div>
+  }
+
+  <!-- Aba 3: Usuários -->
+  @if (abaAtiva() === 'usuarios') {
+    <section class="painel gestao" role="tabpanel" aria-label="Usuários cadastrados">
+      <div class="gestao-topo">
+        <h2>Usuários</h2>
+        <button
+          type="button"
+          class="link"
+          [disabled]="carregandoUsuarios()"
+          (click)="carregarUsuarios()"
+        >
+          Atualizar
+        </button>
+      </div>
+
+      <p class="alerta suave">
+        Clientes promovidos precisam fazer login novamente para receber as novas permissões. Ao
+        rebaixar outro administrador para cliente, o acesso administrativo é revogado na próxima
+        solicitação. Sua própria conta não pode ser alterada por aqui.
+      </p>
+
+      @if (mensagemSucessoUsuario()) {
+        <p class="alerta sucesso" role="status">{{ mensagemSucessoUsuario() }}</p>
+      }
+
+      @if (erroAcaoUsuario()) {
+        <p class="alerta erro" role="alert">{{ erroAcaoUsuario() }}</p>
+      }
+
+      @if (carregandoUsuarios()) {
+        <p class="estado">Carregando usuários...</p>
+      } @else if (erroUsuarios()) {
+        <div class="estado alerta erro" role="alert">
+          <p>{{ erroUsuarios() }}</p>
+          <button type="button" class="btn btn-primario" (click)="carregarUsuarios()">
+            Tentar novamente
+          </button>
+        </div>
+      } @else if (usuarios().length === 0) {
+        <p class="estado">Nenhum usuário cadastrado.</p>
+      } @else {
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>E-mail</th>
+              <th>Perfil</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (usuario of usuarios(); track usuario.id) {
+              <tr>
+                <td class="celula-destaque">
+                  <span class="nome-usuario">
+                    <span class="nome-primario">{{ usuario.nome }}</span>
+                    @if (ehUsuarioLogado(usuario)) {
+                      <span class="tag-conta">Você</span>
+                    }
+                  </span>
+                </td>
+                <td class="celula-email" data-label="E-mail">{{ usuario.email }}</td>
+                <td data-label="Perfil">
+                  <span class="pill" [class.neutro]="ehCliente(usuario)">
+                    {{ papelFormatado(usuario.role) }}
+                  </span>
+                </td>
+                <td class="celula-acoes">
+                  <div class="acoes">
+                    @if (ehUsuarioLogado(usuario)) {
+                      <span class="subtexto">Sua conta</span>
+                    } @else if (ehCliente(usuario)) {
+                      @if (estaConfirmandoUsuario(usuario.id, 'admin')) {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="alterandoUsuarioId() === usuario.id"
+                          (click)="cancelarAlteracaoPapel()"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="alterandoUsuarioId() === usuario.id"
+                          (click)="confirmarAlteracaoPapel(usuario, 'admin')"
+                        >
+                          {{
+                            alterandoUsuarioId() === usuario.id
+                              ? 'Promovendo...'
+                              : 'Confirmar promoção'
+                          }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="alterandoUsuarioId() !== null"
+                          (click)="pedirConfirmacaoAlteracaoPapel(usuario, 'admin')"
+                        >
+                          Promover para admin
+                        </button>
+                      }
+                    } @else if (ehAdmin(usuario)) {
+                      @if (estaConfirmandoUsuario(usuario.id, 'cliente')) {
+                        <span class="aviso-confirmacao">Revogar acesso admin?</span>
+                        <button
+                          type="button"
+                          class="acao-tabela"
+                          [disabled]="alterandoUsuarioId() === usuario.id"
+                          (click)="cancelarAlteracaoPapel()"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="alterandoUsuarioId() === usuario.id"
+                          (click)="confirmarAlteracaoPapel(usuario, 'cliente')"
+                        >
+                          {{
+                            alterandoUsuarioId() === usuario.id
+                              ? 'Rebaixando...'
+                              : 'Confirmar rebaixamento'
+                          }}
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="alterandoUsuarioId() !== null"
+                          (click)="pedirConfirmacaoAlteracaoPapel(usuario, 'cliente')"
+                        >
+                          Rebaixar para cliente
+                        </button>
+                      }
+                    } @else {
+                      <span class="subtexto">Sem ações</span>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
 </section>

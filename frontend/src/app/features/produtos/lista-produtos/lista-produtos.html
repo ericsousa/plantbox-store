@@ -39,11 +39,11 @@
         Tentar novamente
       </button>
     </div>
-  } @else if (produtos().length === 0) {
+  } @else if (produtosDisponiveis().length === 0) {
     <p class="estado">Nenhuma planta disponível no momento.</p>
   } @else {
     <div class="grid">
-      @for (produto of produtos(); track produto.id) {
+      @for (produto of produtosDisponiveis(); track produto.id) {
         <app-card-produto [produto]="produto" />
       }
     </div>

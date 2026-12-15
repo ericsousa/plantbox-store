@@ -110,6 +110,39 @@ describe('Pedidos', () => {
     expect(texto).toContain('109,80');
   });
 
+  it('exibe rótulos amigáveis para todos os status (PENDENTE, ENVIADO, ENTREGUE, CANCELADO e FINALIZADO)', () => {
+    fixture.detectChanges();
+
+    const pedidosStatus: PedidoHistorico[] = [
+      { id: 1, total: 10, status: 'PENDENTE', criadoEm: '2026-04-19T14:30:00.000Z', itens: [] },
+      { id: 2, total: 20, status: 'ENVIADO', criadoEm: '2026-04-19T14:30:00.000Z', itens: [] },
+      { id: 3, total: 30, status: 'ENTREGUE', criadoEm: '2026-04-19T14:30:00.000Z', itens: [] },
+      { id: 4, total: 40, status: 'CANCELADO', criadoEm: '2026-04-19T14:30:00.000Z', itens: [] },
+      { id: 5, total: 50, status: 'FINALIZADO', criadoEm: '2026-04-19T14:30:00.000Z', itens: [] },
+    ];
+
+    httpMock.expectOne(meusPedidosUrl).flush(pedidosStatus);
+    fixture.detectChanges();
+
+    const pills = Array.from(
+      fixture.nativeElement.querySelectorAll('.pill') as NodeListOf<HTMLElement>,
+    );
+    expect(pills.map((p) => p.textContent?.trim())).toEqual([
+      'Pendente',
+      'Enviado',
+      'Entregue',
+      'Cancelado',
+      'Finalizado',
+    ]);
+    expect(pills.map((p) => p.getAttribute('data-status'))).toEqual([
+      'PENDENTE',
+      'ENVIADO',
+      'ENTREGUE',
+      'CANCELADO',
+      'FINALIZADO',
+    ]);
+  });
+
   it('exibe estado vazio com link para /produtos quando não há pedidos', () => {
     fixture.detectChanges();
     httpMock.expectOne(meusPedidosUrl).flush([]);

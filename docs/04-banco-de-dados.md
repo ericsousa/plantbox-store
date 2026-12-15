@@ -34,7 +34,7 @@ erDiagram
         serial id PK
         integer usuario_id FK
         numeric total "10 digitos, 2 decimais"
-        varchar(30) status "padrao FINALIZADO"
+        varchar(30) status "padrao PENDENTE"
         timestamptz criado_em
     }
 
@@ -68,9 +68,10 @@ Além das chaves primárias e estrangeiras, [`database/schema.sql`](../database/
   - `usuarios.role`: `DEFAULT 'cliente' CHECK (role IN ('cliente', 'admin'))`.
   - `produtos.preco`: `NUMERIC(10, 2) CHECK (preco >= 0)`.
   - `produtos.estoque`: `INTEGER DEFAULT 0 CHECK (estoque >= 0)`.
-  - `pedidos.total`: `NUMERIC(10, 2) CHECK (total >= 0)` e `status VARCHAR(30) DEFAULT 'FINALIZADO'`.
+  - `pedidos.total`: `NUMERIC(10, 2) CHECK (total >= 0)` e `status VARCHAR(30) DEFAULT 'PENDENTE'`.
   - `itens_pedido.quantidade`: `INTEGER CHECK (quantidade > 0)` e `preco_unitario NUMERIC(10, 2) CHECK (preco_unitario >= 0)`.
 - **Índices criados para as consultas do histórico**:
+  - `idx_pedidos_criado_em` em `pedidos (criado_em DESC, id DESC)` atende à ordenação da lista administrativa.
   - `idx_pedidos_usuario_id` em `pedidos (usuario_id, criado_em DESC)` — acelera `GET /api/pedidos/meus`.
   - `idx_itens_pedido_pedido_id` em `itens_pedido (pedido_id)` — acelera o `JOIN` dos itens de cada pedido.
 
@@ -78,13 +79,13 @@ Além das chaves primárias e estrangeiras, [`database/schema.sql`](../database/
 
 ## Decisões implementadas no projeto
 
-- **Cliente e administrador usam a mesma tabela (`usuarios`).** O campo `role` define a permissão (`'cliente'` ou `'admin'`). Todo cadastro via `POST /api/auth/cadastro` nasce como `cliente`, e a promoção para `admin` é feita diretamente via SQL. O middleware `somenteAdmin` exige perfil de administrador para criar, editar ou excluir produtos.
+- **Cliente e administrador usam a mesma tabela (`usuarios`).** O campo `role` define a permissão (`'cliente'` ou `'admin'`). Todo cadastro via `POST /api/auth/cadastro` nasce como `cliente`, e o primeiro administrador é definido via SQL. Na aba Usuários, administradores podem alterar o perfil de outras contas. A API impede a alteração do próprio perfil e revalida o administrador durante a transação para evitar que duas alterações simultâneas removam todos os administradores.
 - **O estoque fica no produto e tem proteção contra concorrência nos dois sentidos.**
   - Na **compra** (`POST /api/pedidos`), a API trava as linhas envolvidas com `SELECT ... ORDER BY id FOR UPDATE` dentro de uma transação, impede vender acima do disponível e só reduz o estoque no `COMMIT`.
   - Na **edição pelo Admin** (`PUT /api/produtos/:id`), o painel envia `estoqueEsperado` (valor visto ao abrir o formulário). Se uma compra alterou o estoque nesse intervalo, o `UPDATE` condicional não sobrescreve a venda e a API devolve `409` com `codigo: 'ESTOQUE_ALTERADO'`.
 - **O carrinho fica no navegador até a finalização, mas só o banco define o valor cobrado.** O Angular envia `produtoId`, `quantidade` e `precoEsperado`. Na transação, a API consulta o preço atual no banco; se divergir de `precoEsperado`, desfaz com `ROLLBACK` e responde `409` com `codigo: 'PRECO_ALTERADO'`. Ao concluir, `itens_pedido.preco_unitario` grava o valor aplicado naquela venda: mesmo que o catálogo mude de preço depois, o histórico preserva o preço pago.
 - **Produtos vendidos permanecem referenciáveis.** A chave estrangeira `itens_pedido.produto_id REFERENCES produtos(id) ON DELETE RESTRICT` impede excluir um produto vinculado a vendas. Em `DELETE /api/produtos/:id`, a API captura tanto o código PostgreSQL **`23503`** (violação de chave estrangeira) quanto **`23001`** (violação de restrição `RESTRICT`), retornando `409 Conflict` e orientando o administrador a zerar o estoque. O banco também restringe excluir um usuário que possua pedidos (`ON DELETE RESTRICT`); já apagar um pedido diretamente no banco remove seus itens em cascata (`ON DELETE CASCADE`).
-- **A compra usa o status `FINALIZADO`.** Aplicado automaticamente pelo `DEFAULT 'FINALIZADO'` da coluna `pedidos.status` no `INSERT` de `POST /api/pedidos`, sem necessidade de estados intermediários no escopo acadêmico.
+- **Pedidos** começam como `PENDENTE` e seguem para `ENVIADO` e `ENTREGUE`. Só um pedido pendente pode passar a `CANCELADO`. O bloqueio do pedido e a reposição de estoque na mesma transação evitam devolver itens duas vezes. Pedidos antigos com status `FINALIZADO` permanecem no histórico sem alterações.
 
 ---
 

@@ -1,122 +1,113 @@
-# PlantBox
+# 🌿 PlantBox
 
-E-commerce acadêmico de plantas desenvolvido para a disciplina *Técnicas de Programação I — Angular*.
+Uma loja virtual completa de plantas ornamentais construída com **Angular 21**, **Express 5**, **TypeScript** e **PostgreSQL (Neon)**.
 
-- **Frontend (`frontend/`)**: Angular 21 (standalone components, signals, CSS customizado responsivo, `@angular/ssr`, Vitest)
-- **Backend (`backend/`)**: Node.js + Express 5 + TypeScript (`tsx`)
-- **Banco de dados (`database/`)**: PostgreSQL (**Neon** serverless com connection pooling)
-- **Deploy**: **Vercel** (API serverless e frontend Angular publicados em projetos separados)
+A **PlantBox** foi desenvolvida em grupo para a disciplina *Técnicas de Programação I — Angular*. Mais do que uma vitrine, o projeto entrega um e-commerce funcional de ponta a ponta: catálogo responsivo, carrinho persistido no navegador, autenticação com JWT, checkout com controle transacional de estoque e painel administrativo para gestão de produtos, pedidos e usuários.
 
-## Pré-requisitos
+## 🌐 Acesso Online
 
-- **Node.js LTS** (com `npm`)
-- **Banco PostgreSQL**: uma instância no **Neon** (endpoint pooled) ou PostgreSQL local com os scripts [`database/schema.sql`](database/schema.sql) e [`database/seed.sql`](database/seed.sql) executados.
+O frontend e a API estão publicados na **Vercel** em projetos separados, conectados ao banco PostgreSQL no **Neon**:
 
-## Instalação e Configuração Local
+- 🌱 **Loja (Frontend):** [https://plantbox-store.vercel.app](https://plantbox-store.vercel.app)
+- ⚙️ **API REST (Backend):** [https://plantbox-api.vercel.app/api](https://plantbox-api.vercel.app/api)
+- 💚 **Verificação rápida da API:** [`/api/health`](https://plantbox-api.vercel.app/api/health) (servidor) · [`/api/health/db`](https://plantbox-api.vercel.app/api/health/db) (banco Neon)
 
-### 1. Preparar o banco de dados
+## 🚀 Funcionalidades
 
-Execute os scripts SQL na ordem abaixo no seu banco PostgreSQL (console SQL do Neon ou `psql` local):
+- ✅ **Catálogo e detalhes (`/produtos`, `/produtos/:id`):** cards com imagem, preço em `R$` e estoque real; itens sem estoque somem automaticamente da vitrine.
+- ✅ **Carrinho persistente (`/carrinho`):** salvo no `localStorage`, com limite de quantidade respeitando o estoque disponível.
+- ✅ **Autenticação JWT (`/login`):** cadastro e login com hash de senha (`bcryptjs`), rotas protegidas por guards (`autenticadoGuard` / `adminGuard`) e interceptor HTTP para envio automático do token.
+- ✅ **Checkout seguro:** criação de pedidos em transação SQL (`SELECT ... FOR UPDATE`), validando o preço em centavos e a quantidade em estoque com baixa atômica para evitar vendas concorrentes acima do disponível.
+- ✅ **Meus Pedidos (`/pedidos`):** histórico de compras do usuário logado com itens, valores da venda e status atualizado.
+- ✅ **Painel Admin (`/admin`)** — gestão de produtos e estoque, promoção e rebaixamento de usuários e acompanhamento de pedidos. O fluxo é `PENDENTE` → `ENVIADO` → `ENTREGUE`. Cancelar um pedido pendente devolve os itens ao estoque.
 
-1. [`database/schema.sql`](database/schema.sql) — cria as tabelas `usuarios`, `produtos`, `pedidos`, `itens_pedido` e seus índices.
-2. [`database/seed.sql`](database/seed.sql) — insere os 6 produtos iniciais do catálogo (pode ser executado novamente sem duplicar registros).
+## ☁️ Arquitetura & Deploy Serverless
 
-> Para acessar a tela `/admin`, crie uma conta pela tela `/login` (ou `POST /api/auth/cadastro`) e promova o usuário para administrador no banco:
+A aplicação roda em três camadas desacopladas (**Angular 21 ↔ Express 5 ↔ PostgreSQL**), usando uma arquitetura moderna de deploy **serverless**:
+
+- **Backend Serverless na Vercel:** em vez de manter um servidor ligado 24h, a API Express (`backend/src/server.ts`) roda sob demanda como *Serverless Function*. Quando várias pessoas acessam ao mesmo tempo, a Vercel sobe **múltiplas instâncias paralelas** da API automaticamente e as encerra quando ficam ociosas.
+- **Neon + Connection Pooling:** em um banco tradicional, várias instâncias serverless abrindo conexões diretas podem esgotar rapidamente o limite do PostgreSQL. Por isso, usamos o endpoint **pooled** do **Neon** (que reaproveita conexões entre instâncias) combinado a um pool enxuto no driver `pg` (`max: 5`) e ao `attachDatabasePool` (`backend/src/db.ts`), que fecha conexões ociosas antes de cada função ser suspensa.
+- **Vantagens práticas:** escalabilidade automática em picos de acesso, zero desperdício em períodos ociosos, baixa latência e proteção contra esgotamento de conexões no banco.
+
+> O diagrama completo, a modelagem ER e os fluxos ponta a ponta estão em [`docs/01-arquitetura.md`](docs/01-arquitetura.md) e [`docs/04-banco-de-dados.md`](docs/04-banco-de-dados.md).
+
+## 🛠️ Tecnologias
+
+- **Frontend:** Angular 21 (*standalone components*, `signals`, `@angular/ssr`), TypeScript, CSS customizado e Vitest.
+- **Backend:** Node.js, Express 5, TypeScript (`tsx`), `bcryptjs`, `jsonwebtoken` e Node Test Runner.
+- **Banco e Infra:** PostgreSQL serverless no **Neon** (`pg` com connection pooling) e deploy separado na **Vercel**.
+
+## 🧱 Estrutura do Projeto
+
+```text
+plantbox-store/
+├── backend/       # API REST (Express 5 + TypeScript + testes)
+├── frontend/      # Aplicação Angular 21 (core, shared, features)
+├── database/      # schema.sql, seed.sql e migrations/
+└── docs/          # Arquitetura, diagrama ER, contratos e guias de estudo
+```
+
+## ▶️ Como Rodar Localmente
+
+**Pré-requisitos:** Node.js LTS (`npm`) e um banco PostgreSQL (**Neon** ou local).
+
+### 1. Clonar e configurar o banco
+
+```powershell
+git clone https://github.com/ericsousa/plantbox-store.git
+cd plantbox-store
+```
+
+Para um banco novo, execute [`database/schema.sql`](database/schema.sql) e depois [`database/seed.sql`](database/seed.sql) no seu PostgreSQL (console SQL do Neon ou `psql` local).
+
+Para atualizar um banco existente, aplique a [migração de pedidos](database/migrations/001_pedidos_status.sql) imediatamente antes de publicar a nova API nesse ambiente. Ela preserva pedidos antigos como `FINALIZADO` e faz as novas compras nascerem como `PENDENTE`.
+
+> **Primeiro administrador:** cadastre uma conta em `/login` e execute no banco:
 > ```sql
 > UPDATE usuarios SET role = 'admin' WHERE email = 'seu-email@exemplo.com';
 > ```
+> Em **Admin → Usuários**, administradores podem alterar o perfil de outras contas. A promoção exige novo login. O rebaixamento bloqueia a próxima requisição administrativa mesmo com o token anterior.
 
-### 2. Configurar variáveis de ambiente do backend
-
-Copie o arquivo modelo [`backend/.env.example`](backend/.env.example) para `backend/.env` e preencha os valores do seu ambiente (o arquivo `.env` é ignorado pelo Git e nunca deve ser versionado):
+### 2. Configurar variáveis do backend
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
 
-Variáveis esperadas em `backend/.env`:
-- `PORT` — porta local da API (padrão `3000`)
-- `DATABASE_URL` — URL de conexão PostgreSQL (use `sslmode=verify-full` para Neon pooled ou `sslmode=disable` para banco local)
-- `JWT_SECRET` — segredo qualquer definido por você para assinar os tokens JWT localmente
+Preencha `PORT` (padrão `3000`), `DATABASE_URL` (`sslmode=verify-full` no Neon *pooled* ou `sslmode=disable` local) e `JWT_SECRET` (nunca versione o `.env`).
 
-### 3. Instalar dependências
+### 3. Instalar dependências e iniciar
 
 ```powershell
-# Backend
+# Terminal 1 — API (http://localhost:3000)
 cd backend
 npm install
-
-# Frontend (em outro terminal ou voltando para a raiz)
-cd ..\frontend
-npm install
-```
-
-## Execução Local
-
-Abra dois terminais na raiz do repositório:
-
-```powershell
-# Terminal 1 — API (porta 3000)
-cd backend
 npm run dev
 ```
 
-Verifique se a API e o banco responderam corretamente:
-- `http://localhost:3000/api/health` → `{ "ok": true }`
-- `http://localhost:3000/api/health/db` → `{ "ok": true, "banco": "conectado", "agora": "..." }`
-
 ```powershell
-# Terminal 2 — Frontend Angular (porta 4200)
+# Terminal 2 — Frontend Angular (http://localhost:4200)
 cd frontend
+npm install
 npm start
 ```
 
-Acesse `http://localhost:4200`. Em desenvolvimento (`npm start`), o Angular substitui automaticamente `environment.ts` por `environment.development.ts` via `fileReplacements`, apontando as requisições para `http://localhost:3000/api`.
+> Em desenvolvimento (`npm start`), o Angular aponta automaticamente para `http://localhost:3000/api` (`environment.development.ts`). No build de produção (`npm run build`), usa a API publicada na Vercel (`environment.ts`).
 
-## Testes
-
-```powershell
-# Testes do backend (Node test runner + tsx, com mocks de banco)
-cd backend
-npm test
-
-# Testes do frontend (Angular + Vitest)
-cd frontend
-npm test
-```
-
-## Build de Produção
+### 4. Testes e Build
 
 ```powershell
-# Backend (compila TypeScript para backend/dist/)
-cd backend
-npm run build
+# Backend
+cd backend  ; npm test ; npm run build
 
-# Frontend (usa environment.ts apontando para a API na Vercel e gera build SSR/CSR)
-cd frontend
-npm run build
+# Frontend
+cd ../frontend ; npm test -- --watch=false ; npm run build
 ```
 
-No frontend, a estratégia de renderização em `frontend/src/app/app.routes.server.ts` pré-renderiza apenas rotas estáticas (`/sobre`) e mantém em CSR (`RenderMode.Client`) as rotas dinâmicas ou dependentes de sessão/`localStorage` (`produtos/:id`, `carrinho`, `login`, `admin`, `pedidos`).
+## 📚 Documentação Adicional
 
-## As 5 Telas da Aplicação
-
-| Tela | Rota | Acesso | Descrição |
-| :--- | :--- | :--- | :--- |
-| **Login / Cadastro** | `/login` | Público | Formulários de entrar e criar conta; armazena o token JWT e redireciona para `/produtos`. |
-| **Produtos** | `/produtos` | Público | Catálogo em cards com imagem, nome, preço em `R$`, estoque atual e botão *Adicionar ao carrinho* (também há detalhes em `/produtos/:id`). |
-| **Carrinho** | `/carrinho` | Público (checkout autenticado) | Lista de itens com ajuste de quantidade limitado ao estoque, subtotal, remoção e finalização de pedido via `POST /api/pedidos`. |
-| **Meus Pedidos** | `/pedidos` | Autenticado (`autenticadoGuard`) | Histórico de compras do usuário logado (`GET /api/pedidos/meus`), do mais recente ao mais antigo, com itens, valores da venda e status `FINALIZADO`. |
-| **Admin** | `/admin` | Administrador (`adminGuard`) | CRUD completo de produtos (criar, editar, excluir e ajustar estoque) acessível pelo rodapé quando autenticado como admin e conectado aos endpoints protegidos da API. |
-
-> A aplicação também inclui a página inicial (`/`), a página institucional pré-renderizada (`/sobre`) e os modais informativos **Guia de cuidados** e **Sobre nós** (`ModalInformativo`), acessíveis pelo cabeçalho e pelo rodapé sem sair da página atual.
-
-## Estrutura e Documentação Adicional
-
-- [`docs/README.md`](docs/README.md) — índice geral da documentação técnica e didática do projeto
-- [`docs/04-banco-de-dados.md`](docs/04-banco-de-dados.md) — diagrama ER, relacionamentos e regras do banco de dados
-- [`docs/06-guia-de-arguicao.md`](docs/06-guia-de-arguicao.md) — guia único de preparação do grupo para a arguição (3 níveis)
-- [`docs/07-simulacao-de-bugs.md`](docs/07-simulacao-de-bugs.md) — 10 exercícios práticos de simulação e diagnóstico de bugs
-- [`database/schema.sql`](database/schema.sql) e [`database/seed.sql`](database/seed.sql) — schema e carga inicial do catálogo
-- [`backend/.env.example`](backend/.env.example) — modelo de variáveis de ambiente da API
-- [`.agents/context/api-and-db.md`](.agents/context/api-and-db.md) — contrato completo dos endpoints REST, status codes e ambientes
+- [`docs/README.md`](docs/README.md) — índice geral da documentação técnica e didática
+- [`docs/01-arquitetura.md`](docs/01-arquitetura.md) — arquitetura, deploy na Vercel e estratégia SSR/CSR
+- [`docs/03-backend-api.md`](docs/03-backend-api.md) — contrato completo dos endpoints REST, validações e status codes
+- [`docs/04-banco-de-dados.md`](docs/04-banco-de-dados.md) — diagrama ER, chaves e regras transacionais
+- [`docs/06-guia-de-arguicao.md`](docs/06-guia-de-arguicao.md) e [`docs/07-simulacao-de-bugs.md`](docs/07-simulacao-de-bugs.md) — preparação para a apresentação

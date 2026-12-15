@@ -36,7 +36,9 @@
               <h3>Pedido #{{ pedido.id }}</h3>
               <p class="pedido-data">{{ pedido.criadoEm | date:'dd/MM/yyyy · HH:mm' }}</p>
             </div>
-            <span class="pill">{{ statusFormatado(pedido.status) }}</span>
+            <span class="pill" [attr.data-status]="statusNormalizado(pedido.status)">
+              {{ statusFormatado(pedido.status) }}
+            </span>
           </div>
 
           <!-- Lista de produtos comprados neste pedido -->

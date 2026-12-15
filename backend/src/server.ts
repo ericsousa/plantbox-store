@@ -6,7 +6,8 @@ import cors from 'cors';
 import { pool } from './db';
 import { authRouter } from './routes/auth.routes';
 import { produtosRouter } from './routes/produtos.routes';
-import { pedidosRouter } from './routes/pedidos.routes'; 
+import { pedidosRouter } from './routes/pedidos.routes';
+import { usuariosRouter } from './routes/usuarios.routes';
 
 const app = express();
 
@@ -27,7 +28,8 @@ app.get('/api/health/db', async (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/produtos', produtosRouter);
-app.use('/api/pedidos', pedidosRouter); 
+app.use('/api/pedidos', pedidosRouter);
+app.use('/api/usuarios', usuariosRouter);
 
 // Erros não tratados nas rotas caem aqui (ex.: JSON malformado ou banco fora do ar)
 app.use((erro: unknown, _req: Request, res: Response, _next: NextFunction) => {

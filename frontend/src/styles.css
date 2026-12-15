@@ -248,7 +248,7 @@ h3 {
   color: var(--texto);
 }
 
-/* Etiqueta em formato de pílula (ex.: status de pedido) */
+/* Etiqueta em formato de pílula (ex.: status de pedido e perfil) */
 .pill {
   display: inline-block;
   padding: 6px 12px;
@@ -258,6 +258,33 @@ h3 {
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pill[data-status='PENDENTE'] {
+  background: #f6ebd4;
+  color: #7a4f12;
+}
+
+.pill[data-status='ENVIADO'] {
+  background: #ddeaf2;
+  color: #1e4b63;
+}
+
+.pill[data-status='ENTREGUE'] {
+  background: #dcebd6;
+  color: #325632;
+}
+
+.pill[data-status='CANCELADO'] {
+  background: #faeeec;
+  color: var(--vermelho);
+}
+
+.pill[data-status='FINALIZADO'],
+.pill.neutro {
+  background: #e6ebe3;
+  color: #3d5242;
 }
 
 /* Tabelas limpas usadas em listagens administrativas */

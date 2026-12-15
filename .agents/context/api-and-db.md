@@ -25,7 +25,7 @@ A API está implementada em `backend/src/server.ts` com **Express 5 + TypeScript
 - Token JWT assinado com `JWT_SECRET`, payload `{ id, isAdmin }` e validade de `1d`.
 - Middlewares em `backend/src/middlewares/auth.ts`:
   - `autenticar`: valida o token JWT e grava `res.locals.usuario`. Retorna `401` se o header não começar com `Bearer ` ou se o token for inválido/expirado (`500` se `JWT_SECRET` não estiver configurado).
-  - `somenteAdmin`: usado após `autenticar`; exige `res.locals.usuario.isAdmin === true`, retornando `403` caso contrário.
+  - `somenteAdmin`: usado após `autenticar`; exige `res.locals.usuario.isAdmin === true` e perfil `admin` atual no banco, retornando `403` caso contrário.
 
 Formato do objeto `usuario` devolvido pela API (sem `senha_hash`):
 ```json
@@ -100,8 +100,8 @@ Validações em `POST` e `PUT` (`backend/src/valores.ts` e `produtos.routes.ts`)
   - Comportamento:
     1. Valida o payload antes de abrir transação (lista não vazia, `produtoId` e `quantidade` inteiros positivos até `2147483647`, `precoEsperado` válido e sem divergência entre itens repetidos), somando quantidades de itens com o mesmo `produtoId`.
     2. Abre transação (`BEGIN`), bloqueia as linhas dos produtos com `SELECT ... WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE` para evitar venda concorrente acima do estoque.
-    3. Confere estoque e `precoEsperado` (quando informado) em centavos, calcula o total em centavos a partir dos preços gravados no banco (validando `<= MAX_CENTAVOS`), insere o pedido (`status = 'FINALIZADO'`), grava `itens_pedido` com `preco_unitario` do momento, debita o estoque e confirma (`COMMIT`). Em qualquer erro, faz `ROLLBACK`.
-  - `201`: `{ "id": 1, "total": 59.8, "status": "FINALIZADO", "criadoEm": "2026-..." }`
+    3. Confere estoque e `precoEsperado` (quando informado) em centavos, calcula o total em centavos a partir dos preços gravados no banco (validando `<= MAX_CENTAVOS`), insere o pedido (`status = 'PENDENTE'`), grava `itens_pedido` com `preco_unitario` do momento, debita o estoque e confirma (`COMMIT`). Em qualquer erro, faz `ROLLBACK`.
+  - `201`: `{ "id": 1, "total": 59.8, "status": "PENDENTE", "criadoEm": "2026-..." }`
   - `400`: carrinho vazio, item com `produtoId`/`quantidade`/`precoEsperado` inválidos, preços divergentes para o mesmo produto ou soma/total excedendo o limite permitido.
   - `401`: não autenticado.
   - `404`: produto inexistente (`{ "erro": "Produto não encontrado", "produtoId": 99 }`).
@@ -115,7 +115,7 @@ Validações em `POST` e `PUT` (`backend/src/valores.ts` e `produtos.routes.ts`)
       {
         "id": 1,
         "total": 59.8,
-        "status": "FINALIZADO",
+        "status": "PENDENTE",
         "criadoEm": "2026-...",
         "itens": [
           {
@@ -132,6 +132,15 @@ Validações em `POST` e `PUT` (`backend/src/valores.ts` e `produtos.routes.ts`)
   - `200`: array de pedidos (ou `[]` se o usuário ainda não comprou).
   - `401`: não autenticado.
 
+### Administração de pedidos e usuários
+
+Estas rotas exigem `autenticar` e `somenteAdmin`.
+
+- `GET /api/pedidos` retorna todos os pedidos no formato do histórico, com `cliente` contendo ID, nome e e-mail.
+- `PATCH /api/pedidos/:id/status` recebe `{"status":"ENVIADO"}`, por exemplo. Um pedido pendente pode ser enviado ou cancelado. O cancelamento repõe o estoque na mesma transação. Após o envio, só é possível confirmar a entrega. Pedidos antigos marcados como `FINALIZADO` permanecem encerrados.
+- `GET /api/usuarios` retorna uma lista com `id`, `nome`, `email` e `role`.
+- `PATCH /api/usuarios/:id/role` aceita `{"role":"admin"}` ou `{"role":"cliente"}` para outra conta. A promoção exige novo login. Após o rebaixamento, a API devolve `403` na próxima requisição administrativa mesmo com o JWT anterior.
+
 ## Banco de Dados (Neon / PostgreSQL)
 
 - **Provedor**: **Neon** (PostgreSQL serverless com endpoint pooled).
@@ -142,7 +151,7 @@ Validações em `POST` e `PUT` (`backend/src/valores.ts` e `produtos.routes.ts`)
 - **Schema (`database/schema.sql`)** e **Seed (`database/seed.sql`)**:
   - `usuarios`: `id`, `nome`, `email` (`UNIQUE`), `senha_hash`, `role` (`'cliente'` ou `'admin'`, padrão `'cliente'`), `criado_em`.
   - `produtos`: `id`, `nome`, `preco` (`NUMERIC(10,2) >= 0`), `imagem_url`, `estoque` (`INTEGER >= 0`), `criado_em`.
-  - `pedidos`: `id`, `usuario_id` (`FK -> usuarios`, `ON DELETE RESTRICT`), `total` (`NUMERIC(10,2) >= 0`), `status` (padrão `'FINALIZADO'`), `criado_em`. Índice `idx_pedidos_usuario_id (usuario_id, criado_em DESC)`.
+  - `pedidos`: `id`, `usuario_id` (`FK -> usuarios`, `ON DELETE RESTRICT`), `total` (`NUMERIC(10,2) >= 0`), `status` (padrão `'PENDENTE'`), `criado_em`. Índice `idx_pedidos_usuario_id (usuario_id, criado_em DESC)`.
   - `itens_pedido`: `id`, `pedido_id` (`FK -> pedidos`, `ON DELETE CASCADE`), `produto_id` (`FK -> produtos`, `ON DELETE RESTRICT`), `quantidade` (`> 0`), `preco_unitario` (`NUMERIC(10,2) >= 0`). Índice `idx_itens_pedido_pedido_id (pedido_id)`.
 - Mais detalhes e diagrama ER em `docs/04-banco-de-dados.md`.
 

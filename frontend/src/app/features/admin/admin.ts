@@ -1,32 +1,53 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/services/auth/auth.service';
 import { DadosProduto, Produto } from '../../model/produto';
 import { ImagemProduto } from '../../shared/imagem-produto/imagem-produto';
+import {
+  formatarStatusPedido,
+  normalizarStatusPedido,
+  PedidoAdmin,
+  PedidoService,
+  StatusPedidoAtualizacao,
+} from '../pedidos/services/pedido.service';
 import { ProdutoService } from '../produtos/services/produto.service';
+import {
+  PapelUsuario,
+  UsuarioAdmin,
+  UsuarioAdminService,
+} from './services/usuario-admin.service';
+
+export type AbaAdmin = 'produtos' | 'pedidos' | 'usuarios';
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, CurrencyPipe, ImagemProduto],
+  imports: [FormsModule, CurrencyPipe, DatePipe, ImagemProduto],
   templateUrl: './admin.html',
   styleUrl: './admin.css',
 })
 export class Admin implements OnInit {
+  private auth = inject(AuthService);
   private produtoService = inject(ProdutoService);
+  private pedidoService = inject(PedidoService);
+  private usuarioAdminService = inject(UsuarioAdminService);
 
-  // Estado da listagem de produtos (carregando, lista e erro)
+  // Controle das abas do painel (sem alterar rotas do Angular)
+  abaAtiva = signal<AbaAdmin>('produtos');
+
+  // --- Aba Produtos ---
   produtos = signal<Produto[]>([]);
   carregando = signal(false);
   erroLista = signal('');
 
-  // Estado do formulário único (cria quando editandoId é null; edita quando tem ID)
+  // Formulário único (cria quando editandoId é null; edita quando tem ID)
   editandoId = signal<number | null>(null);
   salvando = signal(false);
   erroFormulario = signal('');
   mensagemSucesso = signal('');
 
-  // Estado de confirmação inline e bloqueio durante a exclusão
+  // Confirmação inline e bloqueio durante a exclusão de produto
   confirmandoExclusaoId = signal<number | null>(null);
   excluindoId = signal<number | null>(null);
   erroAcao = signal('');
@@ -42,9 +63,43 @@ export class Admin implements OnInit {
     imagemUrl: '',
   };
 
+  // --- Aba Pedidos ---
+  pedidos = signal<PedidoAdmin[]>([]);
+  carregandoPedidos = signal(false);
+  erroPedidos = signal('');
+  erroAcaoPedido = signal('');
+  mensagemSucessoPedido = signal('');
+  atualizandoPedidoId = signal<number | null>(null);
+  confirmandoCancelamentoPedidoId = signal<number | null>(null);
+  private pedidosCarregados = false;
+
+  // --- Aba Usuários ---
+  usuarios = signal<UsuarioAdmin[]>([]);
+  carregandoUsuarios = signal(false);
+  erroUsuarios = signal('');
+  erroAcaoUsuario = signal('');
+  mensagemSucessoUsuario = signal('');
+  alterandoUsuarioId = signal<number | null>(null);
+  confirmandoAlteracaoUsuario = signal<{ id: number; novoPapel: PapelUsuario } | null>(null);
+  private usuariosCarregados = false;
+
   ngOnInit(): void {
     this.carregarProdutos();
   }
+
+  selecionarAba(aba: AbaAdmin): void {
+    this.abaAtiva.set(aba);
+
+    if (aba === 'pedidos' && !this.pedidosCarregados && !this.carregandoPedidos()) {
+      this.carregarPedidos();
+    } else if (aba === 'usuarios' && !this.usuariosCarregados && !this.carregandoUsuarios()) {
+      this.carregarUsuarios();
+    }
+  }
+
+  // =========================================================================
+  // Aba Produtos (CRUD preservado — exibe todos os produtos, inclusive estoque 0)
+  // =========================================================================
 
   carregarProdutos(): void {
     this.carregando.set(true);
@@ -57,7 +112,7 @@ export class Admin implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.erroLista.set(
-          this.extrairMensagemErro(err, 'Não foi possível carregar os produtos.')
+          this.extrairMensagemErro(err, 'Não foi possível carregar os produtos.'),
         );
         this.carregando.set(false);
       },
@@ -110,16 +165,17 @@ export class Admin implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.erroFormulario.set(
-            this.extrairMensagemErro(err, 'Não foi possível cadastrar o produto.')
+            this.extrairMensagemErro(err, 'Não foi possível cadastrar o produto.'),
           );
           this.salvando.set(false);
+          this.tratarSessaoAdminRevogada(err);
         },
       });
     } else {
       this.produtoService.atualizar(idAtual, payload, this.estoqueOriginal).subscribe({
         next: (atualizado) => {
           this.produtos.update((lista) =>
-            lista.map((item) => (item.id === atualizado.id ? atualizado : item))
+            lista.map((item) => (item.id === atualizado.id ? atualizado : item)),
           );
           this.editandoId.set(null);
           this.estoqueOriginal = 0;
@@ -137,16 +193,17 @@ export class Admin implements OnInit {
             this.erroFormulario.set(
               this.extrairMensagemErro(
                 err,
-                'O estoque deste produto foi alterado durante a edição. Confira a lista atualizada e abra a edição novamente.'
-              )
+                'O estoque deste produto foi alterado durante a edição. Confira a lista atualizada e abra a edição novamente.',
+              ),
             );
             this.carregarProdutos();
           } else {
             this.erroFormulario.set(
-              this.extrairMensagemErro(err, 'Não foi possível atualizar o produto.')
+              this.extrairMensagemErro(err, 'Não foi possível atualizar o produto.'),
             );
           }
           this.salvando.set(false);
+          this.tratarSessaoAdminRevogada(err);
         },
       });
     }
@@ -185,18 +242,213 @@ export class Admin implements OnInit {
         if (err.status === 409) {
           this.erroAcao.set(
             err.error?.erro ??
-              'Este produto já foi vendido e não pode ser excluído. Edite o produto e zere o estoque.'
+              'Este produto já foi vendido e não pode ser excluído. Edite o produto e zere o estoque.',
           );
         } else {
           this.erroAcao.set(
-            this.extrairMensagemErro(err, 'Não foi possível excluir o produto.')
+            this.extrairMensagemErro(err, 'Não foi possível excluir o produto.'),
           );
         }
         this.confirmandoExclusaoId.set(null);
         this.excluindoId.set(null);
+        this.tratarSessaoAdminRevogada(err);
       },
     });
   }
+
+  // =========================================================================
+  // Aba Pedidos (PENDENTE -> ENVIADO -> ENTREGUE ou PENDENTE -> CANCELADO)
+  // =========================================================================
+
+  carregarPedidos(): void {
+    this.carregandoPedidos.set(true);
+    this.erroPedidos.set('');
+    this.erroAcaoPedido.set('');
+    this.confirmandoCancelamentoPedidoId.set(null);
+
+    this.pedidoService.listarTodosAdmin().subscribe({
+      next: (lista) => {
+        this.pedidos.set(lista);
+        this.pedidosCarregados = true;
+        this.carregandoPedidos.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.erroPedidos.set(
+          this.extrairMensagemErro(err, 'Não foi possível carregar os pedidos.'),
+        );
+        this.carregandoPedidos.set(false);
+        this.tratarSessaoAdminRevogada(err);
+      },
+    });
+  }
+
+  statusPedidoFormatado(status: string): string {
+    return formatarStatusPedido(status);
+  }
+
+  statusPedidoNormalizado(status: string): string {
+    return normalizarStatusPedido(status);
+  }
+
+  pedirConfirmacaoCancelamentoPedido(id: number): void {
+    this.erroAcaoPedido.set('');
+    this.mensagemSucessoPedido.set('');
+    this.confirmandoCancelamentoPedidoId.set(id);
+  }
+
+  desistirCancelamentoPedido(): void {
+    this.confirmandoCancelamentoPedidoId.set(null);
+  }
+
+  atualizarStatusPedido(pedido: PedidoAdmin, novoStatus: StatusPedidoAtualizacao): void {
+    if (this.atualizandoPedidoId() !== null) return;
+
+    this.atualizandoPedidoId.set(pedido.id);
+    this.erroAcaoPedido.set('');
+    this.mensagemSucessoPedido.set('');
+
+    if (novoStatus !== 'CANCELADO') {
+      this.confirmandoCancelamentoPedidoId.set(null);
+    }
+
+    this.pedidoService.atualizarStatus(pedido.id, novoStatus).subscribe({
+      next: (resposta) => {
+        this.pedidos.update((lista) =>
+          lista.map((item) =>
+            item.id === resposta.id ? { ...item, status: resposta.status } : item,
+          ),
+        );
+        this.confirmandoCancelamentoPedidoId.set(null);
+        this.atualizandoPedidoId.set(null);
+
+        if (normalizarStatusPedido(resposta.status) === 'CANCELADO') {
+          this.mensagemSucessoPedido.set(
+            `Pedido #${resposta.id} cancelado. O estoque dos produtos foi atualizado pelo estorno.`,
+          );
+          // Recarrega a lista de produtos para refletir o estoque estornado
+          this.carregarProdutos();
+        } else {
+          this.mensagemSucessoPedido.set(
+            `Status do pedido #${resposta.id} atualizado para ${formatarStatusPedido(resposta.status)}.`,
+          );
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        this.erroAcaoPedido.set(
+          this.extrairMensagemErro(err, 'Não foi possível atualizar o status do pedido.'),
+        );
+        this.confirmandoCancelamentoPedidoId.set(null);
+        this.atualizandoPedidoId.set(null);
+        this.tratarSessaoAdminRevogada(err);
+      },
+    });
+  }
+
+  // =========================================================================
+  // Aba Usuários (listar, promover cliente para admin e rebaixar outro admin)
+  // =========================================================================
+
+  carregarUsuarios(): void {
+    this.carregandoUsuarios.set(true);
+    this.erroUsuarios.set('');
+    this.erroAcaoUsuario.set('');
+    this.confirmandoAlteracaoUsuario.set(null);
+
+    this.usuarioAdminService.listar().subscribe({
+      next: (lista) => {
+        this.usuarios.set(lista);
+        this.usuariosCarregados = true;
+        this.carregandoUsuarios.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.erroUsuarios.set(
+          this.extrairMensagemErro(err, 'Não foi possível carregar os usuários.'),
+        );
+        this.carregandoUsuarios.set(false);
+        this.tratarSessaoAdminRevogada(err);
+      },
+    });
+  }
+
+  ehUsuarioLogado(usuario: UsuarioAdmin): boolean {
+    const atual = this.auth.usuario();
+    return atual !== null && atual.id === usuario.id;
+  }
+
+  ehCliente(usuario: UsuarioAdmin): boolean {
+    return usuario.role.trim().toLowerCase() === 'cliente';
+  }
+
+  ehAdmin(usuario: UsuarioAdmin): boolean {
+    return usuario.role.trim().toLowerCase() === 'admin';
+  }
+
+  papelFormatado(role: string): string {
+    const normalizado = role.trim().toLowerCase();
+    if (normalizado === 'admin') return 'Administrador';
+    if (normalizado === 'cliente') return 'Cliente';
+    return role;
+  }
+
+  estaConfirmandoUsuario(id: number, novoPapel: PapelUsuario): boolean {
+    const pendente = this.confirmandoAlteracaoUsuario();
+    return pendente !== null && pendente.id === id && pendente.novoPapel === novoPapel;
+  }
+
+  pedirConfirmacaoAlteracaoPapel(usuario: UsuarioAdmin, novoPapel: PapelUsuario): void {
+    if (this.ehUsuarioLogado(usuario)) return;
+    this.erroAcaoUsuario.set('');
+    this.mensagemSucessoUsuario.set('');
+    this.confirmandoAlteracaoUsuario.set({ id: usuario.id, novoPapel });
+  }
+
+  cancelarAlteracaoPapel(): void {
+    this.confirmandoAlteracaoUsuario.set(null);
+  }
+
+  confirmarAlteracaoPapel(usuario: UsuarioAdmin, novoPapel: PapelUsuario): void {
+    if (this.alterandoUsuarioId() !== null || this.ehUsuarioLogado(usuario)) return;
+    if (novoPapel === 'admin' && !this.ehCliente(usuario)) return;
+    if (novoPapel === 'cliente' && !this.ehAdmin(usuario)) return;
+
+    this.alterandoUsuarioId.set(usuario.id);
+    this.erroAcaoUsuario.set('');
+    this.mensagemSucessoUsuario.set('');
+
+    this.usuarioAdminService.alterarPapel(usuario.id, novoPapel).subscribe({
+      next: (atualizado) => {
+        this.usuarios.update((lista) =>
+          lista.map((item) => (item.id === atualizado.id ? atualizado : item)),
+        );
+        this.confirmandoAlteracaoUsuario.set(null);
+        this.alterandoUsuarioId.set(null);
+
+        if (novoPapel === 'admin') {
+          this.mensagemSucessoUsuario.set(
+            `${atualizado.nome} foi promovido para administrador. Avise que o usuário precisa fazer login novamente para usar as novas permissões.`,
+          );
+        } else {
+          this.mensagemSucessoUsuario.set(
+            `${atualizado.nome} foi rebaixado para cliente. O acesso administrativo será revogado na próxima solicitação.`,
+          );
+        }
+      },
+      error: (err: HttpErrorResponse) => {
+        const mensagemPadrao =
+          novoPapel === 'admin'
+            ? 'Não foi possível promover o usuário.'
+            : 'Não foi possível rebaixar o administrador.';
+        this.erroAcaoUsuario.set(this.extrairMensagemErro(err, mensagemPadrao));
+        this.confirmandoAlteracaoUsuario.set(null);
+        this.alterandoUsuarioId.set(null);
+        this.tratarSessaoAdminRevogada(err);
+      },
+    });
+  }
+
+  // =========================================================================
+  // Helpers privados
+  // =========================================================================
 
   // Valida todos os campos do formulário antes de enviar a requisição à API
   private montarPayloadValidado(): DadosProduto | null {
@@ -261,5 +513,21 @@ export class Admin implements OnInit {
     if (err.status === 401) return 'Sessão expirada. Faça login novamente.';
     if (err.status === 403) return 'Acesso permitido apenas para administradores.';
     return padrao;
+  }
+
+  private tratarSessaoAdminRevogada(err: HttpErrorResponse): void {
+    if (err.status !== 403) return;
+
+    // Limpa dados administrativos em memória e revoga o acesso local para não manter /admin aberto.
+    this.pedidos.set([]);
+    this.usuarios.set([]);
+    this.pedidosCarregados = false;
+    this.usuariosCarregados = false;
+    this.confirmandoCancelamentoPedidoId.set(null);
+    this.confirmandoAlteracaoUsuario.set(null);
+
+    if (this.auth.ehAdmin()) {
+      this.auth.revogarAcessoAdmin();
+    }
   }
 }
