@@ -38,7 +38,10 @@
           <ul class="pedido-itens">
             @for (item of pedido.itens; track item.produtoId) {
               <li>
-                <span>{{ item.quantidade }}x {{ item.nome }}</span>
+                <span>
+                  {{ item.quantidade }}x {{ item.nome }}
+                  <small class="unitario">({{ item.precoUnitario | currency:'BRL':'symbol':'1.2-2':'pt-BR' }} cada)</small>
+                </span>
                 <span>{{ (item.quantidade * item.precoUnitario) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span>
               </li>
             }
