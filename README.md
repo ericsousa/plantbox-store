@@ -12,6 +12,13 @@ O frontend e a API estão publicados na **Vercel** em projetos separados, conect
 - ⚙️ **API REST (Backend):** [https://plantbox-api.vercel.app/api](https://plantbox-api.vercel.app/api)
 - 💚 **Verificação rápida da API:** [`/api/health`](https://plantbox-api.vercel.app/api/health) (servidor) · [`/api/health/db`](https://plantbox-api.vercel.app/api/health/db) (banco Neon)
 
+### 🔑 Acesso Administrativo (Avaliação)
+
+Para acessar o painel administrativo (`/admin`) diretamente na versão publicada:
+
+- **E-mail:** `admin@admin.com`
+- **Senha:** `admin`
+
 ## 🚀 Funcionalidades
 
 - ✅ **Catálogo e detalhes (`/produtos`, `/produtos/:id`):** cards com imagem, preço em `R$` e estoque real; itens sem estoque somem automaticamente da vitrine.
