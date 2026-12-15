@@ -140,6 +140,7 @@ Estas rotas exigem `autenticar` e `somenteAdmin`.
 - `PATCH /api/pedidos/:id/status` recebe `{"status":"ENVIADO"}`, por exemplo. Um pedido pendente pode ser enviado ou cancelado. O cancelamento repõe o estoque na mesma transação. Após o envio, só é possível confirmar a entrega. Pedidos antigos marcados como `FINALIZADO` permanecem encerrados.
 - `GET /api/usuarios` retorna uma lista com `id`, `nome`, `email` e `role`.
 - `PATCH /api/usuarios/:id/role` aceita `{"role":"admin"}` ou `{"role":"cliente"}` para outra conta. A promoção exige novo login. Após o rebaixamento, a API devolve `403` na próxima requisição administrativa mesmo com o JWT anterior.
+- `DELETE /api/usuarios/:id` exclui outra conta (`204`) quando ela não possui pedidos vinculados. Bloqueia autoexclusão (`400`) e trata violação de chave estrangeira `pedidos.usuario_id` (`23503`/`23001`) como `409 Conflict`.
 
 ## Banco de Dados (Neon / PostgreSQL)
 

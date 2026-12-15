@@ -85,6 +85,19 @@ describe('UsuarioAdminService', () => {
     expect(resultado).toEqual(rebaixado);
   });
 
+  it('envia DELETE /api/usuarios/:id ao excluir um usuário', () => {
+    let concluiu = false;
+    service.excluir(4).subscribe(() => {
+      concluiu = true;
+    });
+
+    const req = httpMock.expectOne(`${baseUrl}/4`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(concluiu).toBe(true);
+  });
+
   it('propaga erros HTTP sem engolir', () => {
     let erroCapturado: HttpErrorResponse | undefined;
     service.alterarPapel(99, 'admin').subscribe({
