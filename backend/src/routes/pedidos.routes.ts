@@ -177,6 +177,13 @@ pedidosRouter.post('/', autenticar, async (req, res) => {
     } catch (erro) {
         // Mantém o erro original para o tratador do Express, mesmo se a conexão tiver caído.
         await client.query('ROLLBACK').catch(() => {});
+
+        // Se a conta autenticada tiver sido excluída com um token antigo ainda válido,
+        // o INSERT em pedidos falha na FK usuario_id (SQLSTATE 23503).
+        if (erro instanceof Error && 'code' in erro && erro.code === '23503') {
+            res.status(401).json({ erro: 'Sessão inválida, faça login novamente' });
+            return;
+        }
         throw erro;
     } finally {
         client.release();

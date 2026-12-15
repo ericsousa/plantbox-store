@@ -81,6 +81,8 @@ export class Admin implements OnInit {
   mensagemSucessoUsuario = signal('');
   alterandoUsuarioId = signal<number | null>(null);
   confirmandoAlteracaoUsuario = signal<{ id: number; novoPapel: PapelUsuario } | null>(null);
+  confirmandoExclusaoUsuarioId = signal<number | null>(null);
+  excluindoUsuarioId = signal<number | null>(null);
   private usuariosCarregados = false;
 
   ngOnInit(): void {
@@ -353,6 +355,7 @@ export class Admin implements OnInit {
     this.erroUsuarios.set('');
     this.erroAcaoUsuario.set('');
     this.confirmandoAlteracaoUsuario.set(null);
+    this.confirmandoExclusaoUsuarioId.set(null);
 
     this.usuarioAdminService.listar().subscribe({
       next: (lista) => {
@@ -399,6 +402,7 @@ export class Admin implements OnInit {
     if (this.ehUsuarioLogado(usuario)) return;
     this.erroAcaoUsuario.set('');
     this.mensagemSucessoUsuario.set('');
+    this.confirmandoExclusaoUsuarioId.set(null);
     this.confirmandoAlteracaoUsuario.set({ id: usuario.id, novoPapel });
   }
 
@@ -407,7 +411,13 @@ export class Admin implements OnInit {
   }
 
   confirmarAlteracaoPapel(usuario: UsuarioAdmin, novoPapel: PapelUsuario): void {
-    if (this.alterandoUsuarioId() !== null || this.ehUsuarioLogado(usuario)) return;
+    if (
+      this.alterandoUsuarioId() !== null ||
+      this.excluindoUsuarioId() !== null ||
+      this.ehUsuarioLogado(usuario)
+    ) {
+      return;
+    }
     if (novoPapel === 'admin' && !this.ehCliente(usuario)) return;
     if (novoPapel === 'cliente' && !this.ehAdmin(usuario)) return;
 
@@ -441,6 +451,55 @@ export class Admin implements OnInit {
         this.erroAcaoUsuario.set(this.extrairMensagemErro(err, mensagemPadrao));
         this.confirmandoAlteracaoUsuario.set(null);
         this.alterandoUsuarioId.set(null);
+        this.tratarSessaoAdminRevogada(err);
+      },
+    });
+  }
+
+  pedirConfirmacaoExclusaoUsuario(usuario: UsuarioAdmin): void {
+    if (this.ehUsuarioLogado(usuario)) return;
+    this.erroAcaoUsuario.set('');
+    this.mensagemSucessoUsuario.set('');
+    this.confirmandoAlteracaoUsuario.set(null);
+    this.confirmandoExclusaoUsuarioId.set(usuario.id);
+  }
+
+  cancelarExclusaoUsuario(): void {
+    this.confirmandoExclusaoUsuarioId.set(null);
+  }
+
+  confirmarExclusaoUsuario(usuario: UsuarioAdmin): void {
+    if (
+      this.excluindoUsuarioId() !== null ||
+      this.alterandoUsuarioId() !== null ||
+      this.ehUsuarioLogado(usuario)
+    ) {
+      return;
+    }
+
+    this.excluindoUsuarioId.set(usuario.id);
+    this.erroAcaoUsuario.set('');
+    this.mensagemSucessoUsuario.set('');
+
+    this.usuarioAdminService.excluir(usuario.id).subscribe({
+      next: () => {
+        this.usuarios.update((lista) => lista.filter((item) => item.id !== usuario.id));
+        this.confirmandoExclusaoUsuarioId.set(null);
+        this.excluindoUsuarioId.set(null);
+        this.mensagemSucessoUsuario.set(`Usuário ${usuario.nome} excluído com sucesso.`);
+      },
+      error: (err: HttpErrorResponse) => {
+        if (err.status === 409) {
+          this.erroAcaoUsuario.set(
+            err.error?.erro ?? 'Este usuário possui pedidos e não pode ser excluído.',
+          );
+        } else {
+          this.erroAcaoUsuario.set(
+            this.extrairMensagemErro(err, 'Não foi possível excluir o usuário.'),
+          );
+        }
+        this.confirmandoExclusaoUsuarioId.set(null);
+        this.excluindoUsuarioId.set(null);
         this.tratarSessaoAdminRevogada(err);
       },
     });
@@ -525,6 +584,7 @@ export class Admin implements OnInit {
     this.usuariosCarregados = false;
     this.confirmandoCancelamentoPedidoId.set(null);
     this.confirmandoAlteracaoUsuario.set(null);
+    this.confirmandoExclusaoUsuarioId.set(null);
 
     if (this.auth.ehAdmin()) {
       this.auth.revogarAcessoAdmin();

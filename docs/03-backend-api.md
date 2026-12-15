@@ -232,19 +232,19 @@ Estas rotas exigem `autenticar` e `somenteAdmin`.
 | :---: | :--- |
 | `200` | Leitura, login ou atualização concluídos com sucesso. |
 | `201` | Usuário, produto ou pedido criado com sucesso. |
-| `204` | Produto excluído com sucesso (sem corpo). |
+| `204` | Produto ou usuário excluído com sucesso (sem corpo). |
 | `400` | Dados inválidos, ID inválido, limite excedido ou JSON malformado. |
 | `401` | Sem token Bearer, token inválido/expirado ou e-mail/senha incorretos. |
 | `403` | Usuário autenticado, mas sem perfil de administrador (`isAdmin = false`). |
 | `404` | Produto, pedido ou usuário não encontrado. |
-| `409` | Conflito de status do pedido, perfil já atribuído, e-mail já cadastrado, estoque insuficiente, `PRECO_ALTERADO`, `ESTOQUE_ALTERADO` ou exclusão de produto já vendido (`23503`/`23001`). |
+| `409` | Conflito de status do pedido, perfil já atribuído, e-mail já cadastrado, estoque insuficiente, `PRECO_ALTERADO`, `ESTOQUE_ALTERADO` ou exclusão de produto/usuário vinculado a pedidos (`23503`/`23001`). |
 | `500` | Erro interno inesperado no servidor (ex.: banco indisponível ou `JWT_SECRET` ausente). |
 
 ---
 
 ## Testes automatizados da API
 
-Executados com `npm test` em `backend/` (`tsx --test tests/api.test.ts`). A suíte possui **27 testes** isolados usando o `node:test` nativo e mocks de `pool.query` e `pool.connect` (não precisa de banco de dados real para rodar):
+Executados com `npm test` em `backend/` (`tsx --test tests/api.test.ts`). A suíte possui **31 testes** isolados usando o `node:test` nativo e mocks de `pool.query` e `pool.connect` (não precisa de banco de dados real para rodar):
 
 1. `POST /api/pedidos` rejeita item inválido misturado com válido (`400`) sem abrir conexão com o banco.
 2. `GET`/`PUT`/`DELETE /api/produtos/:id` rejeitam IDs inválidos (`abc`, `0`, `-3`, `1.5`, overflow) com `400` e mantêm `404` para inexistente.

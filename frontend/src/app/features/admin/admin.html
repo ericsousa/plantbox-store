@@ -373,11 +373,11 @@
         </button>
       </div>
 
-      <p class="alerta suave">
-        Clientes promovidos precisam fazer login novamente para receber as novas permissões. Ao
-        rebaixar outro administrador para cliente, o acesso administrativo é revogado na próxima
-        solicitação. Sua própria conta não pode ser alterada por aqui.
-      </p>
+      @if (confirmandoAlteracaoUsuario()?.novoPapel === 'admin') {
+        <p class="alerta suave" role="status">
+          Clientes promovidos precisam fazer login novamente para receber as novas permissões.
+        </p>
+      }
 
       @if (mensagemSucessoUsuario()) {
         <p class="alerta sucesso" role="status">{{ mensagemSucessoUsuario() }}</p>
@@ -429,6 +429,27 @@
                   <div class="acoes">
                     @if (ehUsuarioLogado(usuario)) {
                       <span class="subtexto">Sua conta</span>
+                    } @else if (confirmandoExclusaoUsuarioId() === usuario.id) {
+                      <button
+                        type="button"
+                        class="acao-tabela"
+                        [disabled]="excluindoUsuarioId() === usuario.id"
+                        (click)="cancelarExclusaoUsuario()"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-tabela perigo"
+                        [disabled]="excluindoUsuarioId() === usuario.id"
+                        (click)="confirmarExclusaoUsuario(usuario)"
+                      >
+                        {{
+                          excluindoUsuarioId() === usuario.id
+                            ? 'Excluindo...'
+                            : 'Confirmar exclusão'
+                        }}
+                      </button>
                     } @else if (ehCliente(usuario)) {
                       @if (estaConfirmandoUsuario(usuario.id, 'admin')) {
                         <button
@@ -455,10 +476,18 @@
                         <button
                           type="button"
                           class="acao-tabela"
-                          [disabled]="alterandoUsuarioId() !== null"
+                          [disabled]="alterandoUsuarioId() !== null || excluindoUsuarioId() !== null"
                           (click)="pedirConfirmacaoAlteracaoPapel(usuario, 'admin')"
                         >
                           Promover para admin
+                        </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="alterandoUsuarioId() !== null || excluindoUsuarioId() !== null"
+                          (click)="pedirConfirmacaoExclusaoUsuario(usuario)"
+                        >
+                          Excluir
                         </button>
                       }
                     } @else if (ehAdmin(usuario)) {
@@ -488,14 +517,29 @@
                         <button
                           type="button"
                           class="acao-tabela perigo"
-                          [disabled]="alterandoUsuarioId() !== null"
+                          [disabled]="alterandoUsuarioId() !== null || excluindoUsuarioId() !== null"
                           (click)="pedirConfirmacaoAlteracaoPapel(usuario, 'cliente')"
                         >
                           Rebaixar para cliente
                         </button>
+                        <button
+                          type="button"
+                          class="acao-tabela perigo"
+                          [disabled]="alterandoUsuarioId() !== null || excluindoUsuarioId() !== null"
+                          (click)="pedirConfirmacaoExclusaoUsuario(usuario)"
+                        >
+                          Excluir
+                        </button>
                       }
                     } @else {
-                      <span class="subtexto">Sem ações</span>
+                      <button
+                        type="button"
+                        class="acao-tabela perigo"
+                        [disabled]="alterandoUsuarioId() !== null || excluindoUsuarioId() !== null"
+                        (click)="pedirConfirmacaoExclusaoUsuario(usuario)"
+                      >
+                        Excluir
+                      </button>
                     }
                   </div>
                 </td>
