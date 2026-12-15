@@ -1170,3 +1170,171 @@ test('PATCH /api/usuarios/:id/role trata usuário inexistente (404) e perfil já
   assert.ok(txJaCliente.consultas.some((c) => c.sql === 'ROLLBACK'));
   assert.equal(txJaCliente.liberado(), true);
 });
+
+test('DELETE /api/usuarios/:id exige admin, valida ID e bloqueia excluir a própria conta sem abrir transação', async (t) => {
+  let connectChamado = false;
+  mockarAdminNoBanco(t, 'admin');
+  t.mock.method(pool, 'connect', async () => {
+    connectChamado = true;
+    throw new Error('Não deveria abrir conexão com o banco');
+  });
+
+  const semToken = await fetch(`${baseUrl}/api/usuarios/2`, { method: 'DELETE' });
+  assert.equal(semToken.status, 401);
+
+  const comoCliente = await fetch(`${baseUrl}/api/usuarios/2`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${tokenCliente}` },
+  });
+  assert.equal(comoCliente.status, 403);
+
+  for (const idInvalido of ['abc', '0', '-1', '999999999999']) {
+    const resp = await fetch(`${baseUrl}/api/usuarios/${idInvalido}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenAdmin}` },
+    });
+    assert.equal(resp.status, 400);
+  }
+
+  const propriaConta = await fetch(`${baseUrl}/api/usuarios/1`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  const bodyPropria = await propriaConta.json();
+  assert.equal(propriaConta.status, 400);
+  assert.equal(bodyPropria.erro, 'Não é permitido excluir a própria conta');
+
+  assert.equal(connectChamado, false);
+});
+
+test('DELETE /api/usuarios/:id exclui conta sem pedidos travando ator e alvo em ordem na transação (204)', async (t) => {
+  mockarAdminNoBanco(t, 'admin');
+  const tokenAdmin5 = jwt.sign({ id: 5, isAdmin: true }, process.env.JWT_SECRET!);
+
+  const tx = mockarPoolConnect(t, async (sql) => {
+    if (sql.includes('FOR UPDATE')) {
+      return resultadoQuery([
+        { id: 2, role: 'cliente' },
+        { id: 5, role: 'admin' },
+      ]);
+    }
+    if (sql.includes('DELETE FROM usuarios')) {
+      return resultadoQuery([], 1);
+    }
+    return resultadoQuery([]);
+  });
+
+  const resp = await fetch(`${baseUrl}/api/usuarios/2`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${tokenAdmin5}` },
+  });
+
+  assert.equal(resp.status, 204);
+  const lock = tx.consultas.find((c) => c.sql.includes('FOR UPDATE'));
+  assert.ok(lock, 'Deveria travar ator e alvo com FOR UPDATE');
+  assert.deepEqual(lock.params, [[2, 5]]);
+  assert.ok(tx.consultas.some((c) => c.sql.includes('DELETE FROM usuarios') && c.params?.[0] === 2));
+  assert.equal(tx.consultas[0].sql, 'BEGIN');
+  assert.ok(tx.consultas.some((c) => c.sql === 'COMMIT'));
+  assert.ok(!tx.consultas.some((c) => c.sql === 'ROLLBACK'));
+  assert.equal(tx.liberado(), true);
+});
+
+test('DELETE /api/usuarios/:id bloqueia usuário com pedidos (23503/23001 -> 409), trata 404 e revalida ator (403)', async (t) => {
+  mockarAdminNoBanco(t, 'admin');
+
+  // 1. Usuário com pedidos vinculados (23503 e 23001) -> 409 com ROLLBACK
+  for (const codigo of ['23503', '23001']) {
+    const tx = mockarPoolConnect(t, async (sql) => {
+      if (sql.includes('FOR UPDATE')) {
+        return resultadoQuery([
+          { id: 1, role: 'admin' },
+          { id: 4, role: 'cliente' },
+        ]);
+      }
+      if (sql.includes('DELETE FROM usuarios')) {
+        throw erroPostgres(codigo, 'violates foreign key constraint pedidos_usuario_id_fkey');
+      }
+      return resultadoQuery([]);
+    });
+
+    const resp = await fetch(`${baseUrl}/api/usuarios/4`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenAdmin}` },
+    });
+    const body = await resp.json();
+
+    assert.equal(resp.status, 409);
+    assert.equal(body.erro, 'Este usuário possui pedidos e não pode ser excluído.');
+    assert.ok(tx.consultas.some((c) => c.sql === 'ROLLBACK'));
+    assert.ok(!tx.consultas.some((c) => c.sql === 'COMMIT'));
+    assert.equal(tx.liberado(), true);
+  }
+
+  // 2. Usuário inexistente -> 404
+  const txInexistente = mockarPoolConnect(t, async (sql) => {
+    if (sql.includes('FOR UPDATE')) {
+      return resultadoQuery([{ id: 1, role: 'admin' }]);
+    }
+    return resultadoQuery([]);
+  });
+
+  const inexistente = await fetch(`${baseUrl}/api/usuarios/999`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  const bodyInexistente = await inexistente.json();
+  assert.equal(inexistente.status, 404);
+  assert.equal(bodyInexistente.erro, 'Usuário não encontrado');
+  assert.ok(txInexistente.consultas.some((c) => c.sql === 'ROLLBACK'));
+  assert.equal(txInexistente.liberado(), true);
+
+  // 3. Revalidação do ator após FOR UPDATE -> 403
+  const txRevogado = mockarPoolConnect(t, async (sql) => {
+    if (sql.includes('FOR UPDATE')) {
+      return resultadoQuery([
+        { id: 1, role: 'cliente' },
+        { id: 2, role: 'admin' },
+      ]);
+    }
+    return resultadoQuery([]);
+  });
+
+  const revogado = await fetch(`${baseUrl}/api/usuarios/2`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  const bodyRevogado = await revogado.json();
+  assert.equal(revogado.status, 403);
+  assert.equal(bodyRevogado.erro, 'Acesso permitido só para administradores');
+  assert.ok(txRevogado.consultas.some((c) => c.sql === 'ROLLBACK'));
+  assert.ok(!txRevogado.consultas.some((c) => c.sql.includes('DELETE FROM usuarios')));
+  assert.equal(txRevogado.liberado(), true);
+});
+
+test('POST /api/pedidos retorna 401 se o usuário do token tiver sido excluído (FK 23503)', async (t) => {
+  const tx = mockarPoolConnect(t, async (sql) => {
+    if (sql.includes('FOR UPDATE')) {
+      return resultadoQuery([{ id: 1, nome: 'Samambaia', preco: '29.90', estoque: 5 }]);
+    }
+    if (sql.includes('INSERT INTO pedidos')) {
+      throw erroPostgres('23503', 'violates foreign key constraint pedidos_usuario_id_fkey');
+    }
+    return resultadoQuery([]);
+  });
+
+  const resp = await fetch(`${baseUrl}/api/pedidos`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenCliente}`,
+    },
+    body: JSON.stringify({ itens: [{ produtoId: 1, quantidade: 1 }] }),
+  });
+  const body = await resp.json();
+
+  assert.equal(resp.status, 401);
+  assert.equal(body.erro, 'Sessão inválida, faça login novamente');
+  assert.ok(tx.consultas.some((c) => c.sql === 'ROLLBACK'));
+  assert.equal(tx.liberado(), true);
+});

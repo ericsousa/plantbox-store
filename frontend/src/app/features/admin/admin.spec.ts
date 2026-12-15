@@ -510,7 +510,7 @@ describe('Admin', () => {
     expect(texto).toContain('Maria Silva');
     expect(texto).toContain('Carlos Admin');
     expect(texto).toContain('maria@plantbox.com');
-    expect(texto.toLowerCase()).toContain('fazer login novamente');
+    expect(texto.toLowerCase()).not.toContain('fazer login novamente');
 
     const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
     // Própria conta (id 1 via AuthService) é identificada como "Você"/"Sua conta" e não possui ações
@@ -532,6 +532,9 @@ describe('Admin', () => {
 
     httpMock.expectNone(`${usuariosUrl}/2/role`);
     expect(component.confirmandoAlteracaoUsuario()).toEqual({ id: 2, novoPapel: 'admin' });
+    expect((fixture.nativeElement.textContent as string).toLowerCase()).toContain(
+      'fazer login novamente',
+    );
 
     const botoesConfirmacao = linhas[1].querySelectorAll('button.acao-tabela') as NodeListOf<HTMLButtonElement>;
     expect(botoesConfirmacao[1].textContent?.trim()).toBe('Confirmar promoção');
@@ -635,6 +638,80 @@ describe('Admin', () => {
     expect(ehAdminAtual()).toBe(false);
     expect(component.usuarios()).toEqual([]);
     expect(component.pedidos()).toEqual([]);
+  });
+
+  it('exclui usuário sem pedidos com confirmação inline e impede autoexclusão', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('usuarios');
+    httpMock.expectOne(usuariosUrl).flush(usuariosAdminExemplo);
+    fixture.detectChanges();
+
+    // Tentativa programática na própria conta não abre confirmação nem envia DELETE
+    component.pedirConfirmacaoExclusaoUsuario(usuariosAdminExemplo[0]);
+    expect(component.confirmandoExclusaoUsuarioId()).toBeNull();
+    component.confirmarExclusaoUsuario(usuariosAdminExemplo[0]);
+    httpMock.expectNone(`${usuariosUrl}/1`);
+
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const linhaCliente = linhas[1];
+    const btnExcluir = linhaCliente.querySelector('button.perigo') as HTMLButtonElement;
+    expect(btnExcluir.textContent?.trim()).toBe('Excluir');
+
+    // Abre confirmação inline e testa cancelar
+    btnExcluir.click();
+    fixture.detectChanges();
+    expect(component.confirmandoExclusaoUsuarioId()).toBe(2);
+
+    const botoesConf = linhaCliente.querySelectorAll('button.acao-tabela') as NodeListOf<HTMLButtonElement>;
+    expect(botoesConf[0].textContent?.trim()).toBe('Cancelar');
+    expect(botoesConf[1].textContent?.trim()).toBe('Confirmar exclusão');
+
+    botoesConf[0].click();
+    fixture.detectChanges();
+    expect(component.confirmandoExclusaoUsuarioId()).toBeNull();
+    httpMock.expectNone(`${usuariosUrl}/2`);
+
+    // Abre novamente e confirma exclusão
+    (linhaCliente.querySelector('button.perigo') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (linhaCliente.querySelector('button.perigo') as HTMLButtonElement).click();
+
+    const req = httpMock.expectOne(`${usuariosUrl}/2`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(component.usuarios().map((u) => u.id)).toEqual([1, 3]);
+    expect(component.mensagemSucessoUsuario()).toContain('Maria Silva');
+  });
+
+  it('exibe erro amigável e mantém usuário na tabela quando DELETE retorna 409 (possui pedidos)', () => {
+    fixture.detectChanges();
+    httpMock.expectOne(baseUrl).flush(produtosExemplo);
+
+    component.selecionarAba('usuarios');
+    httpMock.expectOne(usuariosUrl).flush(usuariosAdminExemplo);
+    fixture.detectChanges();
+
+    component.pedirConfirmacaoExclusaoUsuario(usuariosAdminExemplo[1]);
+    component.confirmarExclusaoUsuario(usuariosAdminExemplo[1]);
+
+    httpMock
+      .expectOne(`${usuariosUrl}/2`)
+      .flush(
+        { erro: 'Este usuário possui pedidos e não pode ser excluído.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+
+    expect(component.usuarios().length).toBe(3);
+    expect(component.erroAcaoUsuario()).toBe(
+      'Este usuário possui pedidos e não pode ser excluído.',
+    );
+    expect(component.confirmandoExclusaoUsuarioId()).toBeNull();
+    expect(component.excluindoUsuarioId()).toBeNull();
   });
 });
 

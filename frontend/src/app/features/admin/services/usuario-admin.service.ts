@@ -39,4 +39,8 @@ export class UsuarioAdminService {
   rebaixarParaCliente(id: number): Observable<UsuarioAdmin> {
     return this.alterarPapel(id, 'cliente');
   }
+
+  excluir(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
 }
