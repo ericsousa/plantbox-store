@@ -40,7 +40,7 @@ Formato do objeto `usuario` devolvido pela API (sem `senha_hash`):
 - `POST /api/auth/cadastro` (público)
   - Body: `{ "nome": "...", "email": "...", "senha": "..." }` (e-mail normalizado em minúsculas; toda conta nova é criada com `role = 'cliente'`).
   - `201`: `{ "token": "<jwt>", "usuario": { ... } }`
-  - `400`: nome, e-mail ou senha ausentes/vazios.
+  - `400`: nome, e-mail ou senha ausentes/vazios, ou limites excedidos (`nome > 120` ou `email > 180` caracteres).
   - `409`: e-mail já cadastrado (checagem prévia e tratamento da constraint única `23505`).
 - `POST /api/auth/login` (público)
   - Body: `{ "email": "...", "senha": "..." }`
@@ -59,7 +59,7 @@ Formato padrão de um produto:
   "estoque": 12
 }
 ```
-Validações em `POST` e `PUT`: `nome` texto não vazio, `preco` número finito `>= 0`, `estoque` inteiro entre `0` e `2147483647`, `imagemUrl` opcional (string; ausente/nulo grava `""`). Parâmetro `:id` deve ser inteiro positivo de 32 bits (`1..2147483647`).
+Validações em `POST` e `PUT` (`backend/src/valores.ts` e `produtos.routes.ts`): `nome` texto não vazio com até `150` caracteres, `preco` número finito `>= 0` com até 2 casas decimais e máximo `99.999.999,99` (`MAX_CENTAVOS = 9_999_999_999`), `estoque` inteiro entre `0` e `2147483647`, `imagemUrl` opcional (string; ausente/nulo grava `""`). Parâmetro `:id` deve ser inteiro positivo de 32 bits (`1..2147483647`).
 
 - `GET /api/produtos` (público)
   - `200`: lista de produtos ordenada por `id`.
@@ -73,17 +73,18 @@ Validações em `POST` e `PUT`: `nome` texto não vazio, `preco` número finito 
   - `400`: dados inválidos.
   - `401` / `403`: não autenticado ou sem perfil admin.
 - `PUT /api/produtos/:id` (`autenticar` + `somenteAdmin`)
-  - Body: mesmo formato do `POST`.
+  - Body: mesmo formato do `POST`, aceitando o campo opcional `estoqueEsperado` (estoque lido ao abrir o formulário, verificado no `WHERE` do `UPDATE` para evitar sobrescrever vendas simultâneas).
   - `200`: produto atualizado.
-  - `400`: ID ou dados inválidos.
+  - `400`: ID, dados ou `estoqueEsperado` inválidos.
   - `401` / `403`: não autenticado ou sem perfil admin.
   - `404`: produto não encontrado.
+  - `409`: estoque alterado durante a edição (`{ "erro": "O estoque mudou durante a edição. Atualize a lista e revise o produto.", "codigo": "ESTOQUE_ALTERADO" }`).
 - `DELETE /api/produtos/:id` (`autenticar` + `somenteAdmin`)
   - `204`: excluído com sucesso (sem corpo).
   - `400`: ID inválido.
   - `401` / `403`: não autenticado ou sem perfil admin.
   - `404`: produto não encontrado.
-  - `409`: produto vinculado a algum item de pedido (chave estrangeira `23503`; orienta zerar o estoque).
+  - `409`: produto vinculado a algum item de pedido (trata códigos PostgreSQL `23503` e `23001`; orienta zerar o estoque).
 
 ### Pedidos (`backend/src/routes/pedidos.routes.ts`)
 - `POST /api/pedidos` (`autenticar`)
@@ -91,19 +92,22 @@ Validações em `POST` e `PUT`: `nome` texto não vazio, `preco` número finito 
     ```json
     {
       "itens": [
-        { "produtoId": 1, "quantidade": 2 }
+        { "produtoId": 1, "quantidade": 2, "precoEsperado": 29.9 }
       ]
     }
     ```
+    (`precoEsperado` é opcional e permite conferir se o preço exibido no carrinho não mudou no banco antes de fechar a compra.)
   - Comportamento:
-    1. Valida o payload antes de abrir transação (lista não vazia, `produtoId` e `quantidade` inteiros positivos até `2147483647`), somando quantidades de itens com o mesmo `produtoId`.
+    1. Valida o payload antes de abrir transação (lista não vazia, `produtoId` e `quantidade` inteiros positivos até `2147483647`, `precoEsperado` válido e sem divergência entre itens repetidos), somando quantidades de itens com o mesmo `produtoId`.
     2. Abre transação (`BEGIN`), bloqueia as linhas dos produtos com `SELECT ... WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE` para evitar venda concorrente acima do estoque.
-    3. Calcula o total em centavos a partir dos preços gravados no banco, insere o pedido (`status = 'FINALIZADO'`), grava `itens_pedido` com `preco_unitario` do momento, debita o estoque e confirma (`COMMIT`). Em qualquer erro, faz `ROLLBACK`.
+    3. Confere estoque e `precoEsperado` (quando informado) em centavos, calcula o total em centavos a partir dos preços gravados no banco (validando `<= MAX_CENTAVOS`), insere o pedido (`status = 'FINALIZADO'`), grava `itens_pedido` com `preco_unitario` do momento, debita o estoque e confirma (`COMMIT`). Em qualquer erro, faz `ROLLBACK`.
   - `201`: `{ "id": 1, "total": 59.8, "status": "FINALIZADO", "criadoEm": "2026-..." }`
-  - `400`: carrinho vazio, item com `produtoId`/`quantidade` inválidos ou soma excedendo limite inteiro.
+  - `400`: carrinho vazio, item com `produtoId`/`quantidade`/`precoEsperado` inválidos, preços divergentes para o mesmo produto ou soma/total excedendo o limite permitido.
   - `401`: não autenticado.
   - `404`: produto inexistente (`{ "erro": "Produto não encontrado", "produtoId": 99 }`).
-  - `409`: estoque insuficiente (`{ "erro": "Estoque insuficiente de ...", "produtoId": 1, "disponivel": 2 }`).
+  - `409`:
+    - estoque insuficiente (`{ "erro": "Estoque insuficiente de ...", "produtoId": 1, "disponivel": 2 }`); ou
+    - preço alterado (`{ "erro": "O preço de ... mudou. Confira o carrinho e confirme novamente.", "codigo": "PRECO_ALTERADO", "produtoId": 1, "precoAtual": 34.9 }`).
 - `GET /api/pedidos/meus` (`autenticar`)
   - Retorna somente os pedidos do usuário logado, ordenados do mais novo para o mais antigo (`ORDER BY criado_em DESC, id DESC`), com itens agregados:
     ```json
@@ -140,7 +144,7 @@ Validações em `POST` e `PUT`: `nome` texto não vazio, `preco` número finito 
   - `produtos`: `id`, `nome`, `preco` (`NUMERIC(10,2) >= 0`), `imagem_url`, `estoque` (`INTEGER >= 0`), `criado_em`.
   - `pedidos`: `id`, `usuario_id` (`FK -> usuarios`, `ON DELETE RESTRICT`), `total` (`NUMERIC(10,2) >= 0`), `status` (padrão `'FINALIZADO'`), `criado_em`. Índice `idx_pedidos_usuario_id (usuario_id, criado_em DESC)`.
   - `itens_pedido`: `id`, `pedido_id` (`FK -> pedidos`, `ON DELETE CASCADE`), `produto_id` (`FK -> produtos`, `ON DELETE RESTRICT`), `quantidade` (`> 0`), `preco_unitario` (`NUMERIC(10,2) >= 0`). Índice `idx_itens_pedido_pedido_id (pedido_id)`.
-- Mais detalhes e diagrama ER em `docs/banco-de-dados.md`.
+- Mais detalhes e diagrama ER em `docs/04-banco-de-dados.md`.
 
 ## Ambientes do Angular e Estratégia SSR/CSR
 

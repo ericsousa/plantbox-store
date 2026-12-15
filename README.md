@@ -2,7 +2,7 @@
 
 E-commerce acadêmico de plantas desenvolvido para a disciplina *Técnicas de Programação I — Angular*.
 
-- **Frontend (`frontend/`)**: Angular 21 (standalone components, signals, Angular Material, `@angular/ssr`, Vitest)
+- **Frontend (`frontend/`)**: Angular 21 (standalone components, signals, CSS customizado responsivo, `@angular/ssr`, Vitest)
 - **Backend (`backend/`)**: Node.js + Express 5 + TypeScript (`tsx`)
 - **Banco de dados (`database/`)**: PostgreSQL (**Neon** serverless com connection pooling)
 - **Deploy**: **Vercel** (API serverless e frontend Angular publicados em projetos separados)
@@ -107,13 +107,16 @@ No frontend, a estratégia de renderização em `frontend/src/app/app.routes.ser
 | **Produtos** | `/produtos` | Público | Catálogo em cards com imagem, nome, preço em `R$`, estoque atual e botão *Adicionar ao carrinho* (também há detalhes em `/produtos/:id`). |
 | **Carrinho** | `/carrinho` | Público (checkout autenticado) | Lista de itens com ajuste de quantidade limitado ao estoque, subtotal, remoção e finalização de pedido via `POST /api/pedidos`. |
 | **Meus Pedidos** | `/pedidos` | Autenticado (`autenticadoGuard`) | Histórico de compras do usuário logado (`GET /api/pedidos/meus`), do mais recente ao mais antigo, com itens, valores da venda e status `FINALIZADO`. |
-| **Admin** | `/admin` | Administrador (`adminGuard`) | CRUD completo de produtos (criar, editar, excluir e ajustar estoque) conectado aos endpoints protegidos da API. |
+| **Admin** | `/admin` | Administrador (`adminGuard`) | CRUD completo de produtos (criar, editar, excluir e ajustar estoque) acessível pelo rodapé quando autenticado como admin e conectado aos endpoints protegidos da API. |
 
-> A aplicação também inclui a página inicial (`/`) e a página institucional (`/sobre`).
+> A aplicação também inclui a página inicial (`/`), a página institucional pré-renderizada (`/sobre`) e os modais informativos **Guia de cuidados** e **Sobre nós** (`ModalInformativo`), acessíveis pelo cabeçalho e pelo rodapé sem sair da página atual.
 
 ## Estrutura e Documentação Adicional
 
-- [`docs/banco-de-dados.md`](docs/banco-de-dados.md) — diagrama ER, relacionamentos e regras do banco de dados
+- [`docs/README.md`](docs/README.md) — índice geral da documentação técnica e didática do projeto
+- [`docs/04-banco-de-dados.md`](docs/04-banco-de-dados.md) — diagrama ER, relacionamentos e regras do banco de dados
+- [`docs/06-guia-de-arguicao.md`](docs/06-guia-de-arguicao.md) — guia único de preparação do grupo para a arguição (3 níveis)
+- [`docs/07-simulacao-de-bugs.md`](docs/07-simulacao-de-bugs.md) — 10 exercícios práticos de simulação e diagnóstico de bugs
 - [`database/schema.sql`](database/schema.sql) e [`database/seed.sql`](database/seed.sql) — schema e carga inicial do catálogo
 - [`backend/.env.example`](backend/.env.example) — modelo de variáveis de ambiente da API
 - [`.agents/context/api-and-db.md`](.agents/context/api-and-db.md) — contrato completo dos endpoints REST, status codes e ambientes
