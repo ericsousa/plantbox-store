@@ -38,7 +38,8 @@ import { isPlatformBrowser } from '@angular/common';
 import { ItemPedido } from '../../../model/item-pedido';
 import { Produto } from '../../../model/produto';
 
-const CHAVE_CARRINHO = 'lojatp1_carrinho';
+const CHAVE_CARRINHO = 'plantbox_carrinho';
+const CHAVE_CARRINHO_ANTIGA = 'lojatp1_carrinho';
 
 @Injectable({
   providedIn: 'root',
@@ -63,6 +64,7 @@ export class CarrinhoService {
 
       try {
         localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(listaAtual));
+        localStorage.removeItem(CHAVE_CARRINHO_ANTIGA);
       } catch {
         // Ignora falhas de armazenamento (ex.: modo privado ou cota cheia)
       }
@@ -73,7 +75,8 @@ export class CarrinhoService {
     if (!this.isBrowser) return [];
 
     try {
-      const conteudo = localStorage.getItem(CHAVE_CARRINHO);
+      const conteudo = localStorage.getItem(CHAVE_CARRINHO)
+        ?? localStorage.getItem(CHAVE_CARRINHO_ANTIGA);
       if (!conteudo) return [];
 
       const lista = JSON.parse(conteudo);

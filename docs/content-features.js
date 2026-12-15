@@ -14,7 +14,7 @@
       shortTitle: 'Bootstrap, Core & Shared',
       title: 'Arquivo por Arquivo: Bootstrap, Layout, Models e Shared',
       readTime: '7 min de leitura',
-      keywords: 'index.html main.ts main.server.ts server.ts environment api.ts header footer logger produto.ts item-pedido.ts truncar desconto quantidade-controle',
+      keywords: 'index.html main.ts main.server.ts server.ts environment api.ts header footer logger produto.ts item-pedido.ts truncar desconto',
       lead: 'Como o Angular nasce no navegador, como o Header reage ao login e ao carrinho em tempo real e o papel de cada arquivo em core/, model/ e shared/.',
       html: `
         <div class="tldr-box">
@@ -63,13 +63,13 @@ export default bootstrap;</code></pre>
           </div>
           <div class="tab-panel">
             <pre><code data-lang="html" data-file="frontend/src/index.html">&lt;!doctype html&gt;
-&lt;html lang="en"&gt;
+&lt;html lang="pt-BR"&gt;
   &lt;head&gt;
     &lt;meta charset="utf-8" /&gt;
-    &lt;title&gt;Plantbox Store&lt;/title&gt;
+    &lt;title&gt;PlantBox&lt;/title&gt;
     &lt;base href="/" /&gt;
     &lt;meta name="viewport" content="width=device-width, initial-scale=1" /&gt;
-    &lt;link rel="icon" type="image/x-icon" href="favicon.ico" /&gt;
+    &lt;link rel="icon" type="image/png" href="Imagens/Plantbox-Transparent.png" /&gt;
     &lt;link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&amp;display=swap" rel="stylesheet" /&gt;
     &lt;link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" /&gt;
   &lt;/head&gt;
@@ -105,33 +105,23 @@ export const API_URL: string = environment.apiUrl;</code></pre>
             <button type="button" class="tab-btn">header.html (completo)</button>
           </div>
           <div class="tab-panel active">
-            <pre><code data-lang="ts" data-file="frontend/src/app/core/header/header.ts">import { CommonModule } from '@angular/common';
-import { Component, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+            <pre><code data-lang="ts" data-file="frontend/src/app/core/header/header.ts">import { Component, inject, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { CarrinhoService } from '../../features/carrinho/services/carrinho.service';
 import { AuthService } from '../services/auth/auth.service';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, CommonModule],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: './header.html',
   styleUrl: './header.css',
 })
 export class Header {
   titulo = input.required&lt;string&gt;();
-  textoSobre = output&lt;string&gt;();
   private carrinho = inject(CarrinhoService);
   protected readonly auth = inject(AuthService);
 
   qtdCarrinho = this.carrinho.qtdItens;
-
-  enviarSobre(): void {
-    this.textoSobre.emit('Tecnicas de Programação 1.\\n Desenvolvido Por Pedro Paulo');
-  }
-
-  exibirMensagem(msg: string): void {
-    alert(msg);
-  }
 
   sair(): void {
     this.auth.sair();
@@ -140,23 +130,22 @@ export class Header {
           </div>
           <div class="tab-panel">
             <pre><code data-lang="html" data-file="frontend/src/app/core/header/header.html">&lt;header class="header"&gt;
-    &lt;img src="Imagens/Plantbox-Transparent.png" routerLink="/"/&gt;
-    &lt;h1&gt;{{ titulo() }}&lt;/h1&gt;
+    &lt;a class="logo" routerLink="/"&gt;
+        &lt;img src="Imagens/Plantbox-Transparent.png" alt="Logo PlantBox"/&gt;
+        &lt;span&gt;{{ titulo() }}&lt;/span&gt;
+    &lt;/a&gt;
     &lt;nav&gt;
-        &lt;a routerLink="/produtos"&gt;Produtos&lt;/a&gt;
-        &lt;a class="cart-wrapper" routerLink="/carrinho"&gt;
-            &lt;span class="cart-icon"&gt;Carrinho&lt;/span&gt;
-            &lt;span class="badge"&gt;{{qtdCarrinho()}}&lt;/span&gt;
-        &lt;/a&gt;
+        &lt;a routerLink="/produtos" routerLinkActive="ativo"&gt;Produtos&lt;/a&gt;
+        &lt;a routerLink="/carrinho" routerLinkActive="ativo"&gt;Carrinho ({{ qtdCarrinho() }})&lt;/a&gt;
 
         @if (auth.logado()){
-            &lt;a routerLink="/pedidos"&gt;Meus Pedidos&lt;/a&gt;
+            &lt;a routerLink="/pedidos" routerLinkActive="ativo"&gt;Meus Pedidos&lt;/a&gt;
             @if (auth.ehAdmin()){
-                &lt;a routerLink="/admin"&gt;Admin&lt;/a&gt;
+                &lt;a routerLink="/admin" routerLinkActive="ativo"&gt;Admin&lt;/a&gt;
             }
             &lt;a href="javascript:void(0)" (click)="sair()"&gt;Sair&lt;/a&gt;
         } @else {
-            &lt;a routerLink="/login"&gt;Entrar&lt;/a&gt;
+            &lt;a routerLink="/login" routerLinkActive="ativo"&gt;Entrar&lt;/a&gt;
         }
     &lt;/nav&gt;
 &lt;/header&gt;</code></pre>
@@ -165,17 +154,16 @@ export class Header {
 
         <p><strong>Explicação linha a linha:</strong></p>
         <ul>
-          <li><span class="line-ref">header.ts:14</span> <code>titulo = input.required&lt;string&gt;()</code> recebe <code>"Plantbox Store"</code> vindo do componente pai <code>App</code> (<code>[titulo]="title()"</code>).</li>
-          <li><span class="line-ref">header.ts:19</span> <code>qtdCarrinho = this.carrinho.qtdItens</code> guarda uma referência direta ao <code>computed()</code> do carrinho. Sempre que qualquer produto for adicionado ou removido, o <code>&lt;span class="badge"&gt;</code> no HTML muda sozinho.</li>
+          <li><code>titulo = input.required&lt;string&gt;()</code> recebe <code>"PlantBox"</code> do componente pai <code>App</code> (<code>[titulo]="title()"</code>).</li>
+          <li><code>qtdCarrinho = this.carrinho.qtdItens</code> guarda uma referência ao <code>computed()</code> que atualiza a quantidade exibida no link do carrinho.</li>
           <li><span class="line-ref">header.html:11–18</span> Os dois <code>@if</code> leem <code>auth.logado()</code> e <code>auth.ehAdmin()</code>. Se for visitante, aparece <em>Entrar</em>; se for cliente logado, aparece <em>Meus Pedidos</em> e <em>Sair</em>; se for admin, aparece também o link <em>Admin</em>.</li>
           <li><span class="line-ref">header.html:2</span> <code>routerLink="/"</code> faz a navegação interna SPA (sem recarregar a página inteira no navegador!).</li>
         </ul>
 
         <div class="deep-only">
-          <h2>3. Outros Arquivos de <code>core/</code>: <code>Footer</code>, <code>Banner</code> e <code>LoggerService</code></h2>
+          <h2>3. Outros Arquivos de <code>core/</code>: <code>Footer</code> e <code>LoggerService</code></h2>
           <ul>
             <li><strong><code>core/footer/footer.ts</code> + <code>footer.html</code>:</strong> componente puramente apresentacional que exibe o rodapé <code>© 2026 Plantbox-Store</code>.</li>
-            <li><strong><code>core/banner/banner.ts</code> + <code>banner.html</code>:</strong> componente placeholder gerado na fase inicial da disciplina (está comentado em <code>app.html</code>).</li>
             <li><strong><code>core/services/logger/logger.service.ts</code>:</strong> serviço singleton com métodos <code>info()</code>, <code>warn()</code> e <code>error()</code> encapsulando o <code>console</code>, usado pelo <code>ProdutoService</code> para registrar chamadas e falhas.</li>
             <li><strong><code>features/sobre/sobre.ts</code> + <code>sobre.html</code>:</strong> página institucional estática da disciplina, sendo a única rota marcada como <code>RenderMode.Prerender</code> em <code>app.routes.server.ts</code>.</li>
           </ul>
@@ -228,12 +216,11 @@ export interface ItemPedido {
   quantidade: number;
 }</code></pre>
 
-          <h2>5. Pasta <code>shared/</code>: Pipes Customizados e Controle de Quantidade</h2>
+          <h2>5. Pasta <code>shared/</code>: Pipes Customizados</h2>
           <div class="tabs">
             <div class="tab-list">
               <button type="button" class="tab-btn active">truncar-pipe.ts</button>
               <button type="button" class="tab-btn">desconto-pipe.ts</button>
-              <button type="button" class="tab-btn">quantidade-controle.ts</button>
             </div>
             <div class="tab-panel active">
               <pre><code data-lang="ts" data-file="frontend/src/app/shared/pipes/truncar-pipe.ts">import { Pipe, PipeTransform } from '@angular/core';
@@ -263,23 +250,6 @@ export class DescontoPipe implements PipeTransform {
     const percfinal = Math.min(Math.max(percentual, 0), 100);
     return Math.round(valor * (1 - percfinal / 100));
   }
-}</code></pre>
-            </div>
-            <div class="tab-panel">
-              <pre><code data-lang="ts" data-file="frontend/src/app/shared/quantidade-controle/quantidade-controle.ts">import { Component, model } from '@angular/core';
-
-@Component({
-  selector: 'app-quantidade-controle',
-  imports: [],
-  templateUrl: './quantidade-controle.html',
-  styleUrl: './quantidade-controle.css',
-})
-export class QuantidadeControle {
-  // model() cria um signal bidirecional: o pai pode usar [(contador)]="quantidade"
-  contador = model&lt;number&gt;(1);
-
-  decrementar() { this.contador.set(Math.max(0, this.contador() - 1)); }
-  incrementar() { this.contador.update((v) =&gt; Math.min(99, v + 1)); }
 }</code></pre>
             </div>
           </div>

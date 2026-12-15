@@ -11,11 +11,4 @@ import { Footer } from './core/footer/footer';
 })
 export class App {
   protected readonly title = signal('PlantBox');
-  sobre?: string;
-
-  x = signal(10);
-
-  receberSobre(msg: string): void{
-    this.sobre = msg;
-  }
 }

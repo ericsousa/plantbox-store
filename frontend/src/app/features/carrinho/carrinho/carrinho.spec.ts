@@ -138,9 +138,10 @@ describe('Carrinho', () => {
     fixture.detectChanges();
 
     const btnCheckout = fixture.nativeElement.querySelector(
-      '.botoes .btn.primary',
+      '.resumo button.btn-primario',
     ) as HTMLButtonElement;
     expect(component.finalizando()).toBe(true);
+    expect(btnCheckout).toBeTruthy();
     expect(btnCheckout.disabled).toBe(true);
     expect(btnCheckout.textContent?.trim()).toBe('Finalizando...');
     // Enquanto aguarda resposta, carrinho ainda não foi limpo

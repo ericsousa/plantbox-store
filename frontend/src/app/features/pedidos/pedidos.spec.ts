@@ -90,10 +90,10 @@ describe('Pedidos', () => {
     const texto = fixture.nativeElement.textContent;
     expect(texto).toContain('Pedido #12');
     expect(texto).toContain('FINALIZADO');
-    expect(texto).toContain('Samambaia');
-    expect(texto).toContain('29,90');
+    expect(texto).toContain('2x Samambaia');
     expect(texto).toContain('59,80');
-    expect(texto).toContain('Jiboia');
+    expect(texto).toContain('1x Jiboia');
+    expect(texto).toContain('50,00');
     expect(texto).toContain('109,80');
   });
 
