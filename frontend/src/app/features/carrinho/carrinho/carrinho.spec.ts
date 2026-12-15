@@ -138,7 +138,7 @@ describe('Carrinho', () => {
     fixture.detectChanges();
 
     const btnCheckout = fixture.nativeElement.querySelector(
-      '.botoes .btn.primary',
+      '.resumo .btn-primario',
     ) as HTMLButtonElement;
     expect(component.finalizando()).toBe(true);
     expect(btnCheckout.disabled).toBe(true);
