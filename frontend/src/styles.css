@@ -1,3 +1,16 @@
+/* Cores do protótipo, usadas em todas as telas */
+:root {
+  --verde: #2e7d32;          /* header, botões e preços */
+  --verde-claro: #4caf50;    /* item ativo do menu */
+  --verde-fundo: #e8f5e9;    /* fundo das imagens e cabeçalhos de tabela */
+  --verde-painel: #f4f9f4;   /* fundo dos painéis (resumo, formulários) */
+  --fundo: #f3f8f3;          /* fundo da página */
+  --borda: #cfd8dc;
+  --texto: #263238;
+  --texto-suave: #607d8b;
+  --vermelho: #c62828;
+}
+
 html,
 body {
   height: 100%;
@@ -8,7 +21,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: #f9fafb;
+  background: var(--fundo);
+  color: var(--texto);
   font-family: Arial, Helvetica, sans-serif;
 }
 
@@ -20,6 +34,108 @@ app-root {
 
 app-footer {
   margin-top: auto;
-  color: #fff;
-  text-align: center;
 }
+
+/* Título de cada tela ("Catálogo de plantas", "Meu carrinho"...) */
+h2 {
+  margin: 0 0 20px;
+  font-size: 1.4rem;
+  color: var(--texto);
+}
+
+/* Botões usados em todas as telas */
+.btn {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-primario { background: var(--verde); color: #fff; }
+.btn-primario:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-contorno { background: #fff; color: var(--verde); border-color: var(--verde); }
+.btn-perigo { background: #fff; color: var(--vermelho); border-color: var(--vermelho); }
+.btn-neutro { background: #fff; color: var(--texto-suave); border-color: var(--borda); }
+.btn-contorno:hover:not(:disabled),
+.btn-perigo:hover:not(:disabled),
+.btn-neutro:hover:not(:disabled) { background: var(--fundo); }
+
+.btn-pequeno { padding: 6px 12px; font-size: 0.8rem; }
+.btn-largo { width: 100%; }
+
+/* Campos de formulário (login, cadastro e admin) */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.campo label {
+  font-size: 0.85rem;
+  font-weight: bold;
+  color: var(--texto-suave);
+}
+.campo input {
+  padding: 11px 12px;
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+.campo input:focus {
+  outline: 2px solid var(--verde-claro);
+  border-color: transparent;
+}
+.campo .erro {
+  color: var(--vermelho);
+  font-size: 0.8rem;
+}
+
+/* Caixa com fundo verde-claro (resumo do pedido, formulários) */
+.painel {
+  padding: 24px;
+  background: var(--verde-painel);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+}
+
+/* Mensagens de sucesso e erro */
+.alerta {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.alerta.sucesso { background: var(--verde-fundo); border: 1px solid #a5d6a7; color: #1b5e20; }
+.alerta.erro { background: #ffebee; border: 1px solid #ef9a9a; color: #b71c1c; }
+
+/* Tabelas (carrinho e admin) */
+.tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.tabela th {
+  padding: 12px 14px;
+  background: var(--verde-fundo);
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+  text-align: left;
+}
+.tabela th:first-child { border-radius: 8px 0 0 8px; }
+.tabela th:last-child { border-radius: 0 8px 8px 0; }
+.tabela td {
+  padding: 14px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: middle;
+}
+.tabela .num { text-align: right; }
+.tabela .centro { text-align: center; }

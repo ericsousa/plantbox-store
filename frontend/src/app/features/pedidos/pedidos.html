@@ -1,8 +1,5 @@
 <section class="pedidos-page">
-  <header class="pedidos-header">
-    <h2>Meus Pedidos</h2>
-    <p class="sub">Acompanhe o histórico das compras realizadas na sua conta.</p>
-  </header>
+  <h2>Meus pedidos</h2>
 
   @if (pedidoCriadoId()) {
     <p class="alerta sucesso" role="status">
@@ -11,18 +8,18 @@
   }
 
   @if (carregando()) {
-    <div class="estado-card">
+    <div class="estado">
       <p>Carregando seus pedidos...</p>
     </div>
   } @else if (erro()) {
-    <div class="estado-card estado-erro" role="alert">
+    <div class="estado alerta erro" role="alert">
       <p>{{ erro() }}</p>
       <button type="button" class="btn btn-primario" (click)="carregarPedidos()">
         Tentar novamente
       </button>
     </div>
   } @else if (pedidos().length === 0) {
-    <div class="estado-card">
+    <div class="estado">
       <p>Você ainda não fez nenhum pedido.</p>
       <a class="btn btn-primario" routerLink="/produtos">Ver produtos</a>
     </div>
@@ -30,50 +27,26 @@
     <div class="lista-pedidos">
       @for (pedido of pedidos(); track pedido.id) {
         <article class="pedido-card">
+          <!-- Faixa verde-clara: número, data e status -->
           <div class="pedido-topo">
-            <div class="pedido-meta">
-              <h3>Pedido #{{ pedido.id }}</h3>
-              <span class="pedido-data">
-                {{ pedido.criadoEm | date:'dd/MM/yyyy HH:mm':'':'pt-BR' }}
-              </span>
-            </div>
+            <strong class="pedido-numero">Pedido #{{ pedido.id }}</strong>
+            <span class="pedido-data">{{ pedido.criadoEm | date:'dd/MM/yyyy HH:mm':'':'pt-BR' }}</span>
             <span class="badge-status">{{ pedido.status }}</span>
           </div>
 
+          <!-- Itens: "2x Samambaia ..... R$ 59,80" -->
           <ul class="pedido-itens">
             @for (item of pedido.itens; track item.produtoId) {
-              <li class="pedido-item">
-                @if (item.imagemUrl) {
-                  <img
-                    class="item-thumb"
-                    [src]="item.imagemUrl"
-                    [alt]="item.nome"
-                  />
-                } @else {
-                  <div class="item-thumb item-sem-imagem">Sem foto</div>
-                }
-
-                <div class="item-info">
-                  <strong class="item-nome">{{ item.nome }}</strong>
-                  <span class="item-detalhe">
-                    {{ item.quantidade }}x
-                    {{ item.precoUnitario | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                  </span>
-                </div>
-
-                <div class="item-subtotal">
-                  {{ (item.quantidade * item.precoUnitario) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                </div>
+              <li>
+                <span>{{ item.quantidade }}x {{ item.nome }}</span>
+                <span>{{ (item.quantidade * item.precoUnitario) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span>
               </li>
             }
           </ul>
 
-          <div class="pedido-rodape">
-            <span>Total do pedido</span>
-            <strong class="pedido-total">
-              {{ pedido.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-            </strong>
-          </div>
+          <p class="pedido-total">
+            Total: {{ pedido.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+          </p>
         </article>
       }
     </div>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <defs>
+    <g id="flor">
+      <circle cx="0" cy="-5" r="4.5" fill="#f48fb1"/>
+      <circle cx="5" cy="-1" r="4.5" fill="#f48fb1"/>
+      <circle cx="3" cy="5" r="4.5" fill="#f48fb1"/>
+      <circle cx="-3" cy="5" r="4.5" fill="#f48fb1"/>
+      <circle cx="-5" cy="-1" r="4.5" fill="#f48fb1"/>
+      <circle cx="0" cy="0" r="2.5" fill="#ad1457"/>
+    </g>
+  </defs>
+  <!-- Haste com as flores -->
+  <path d="M58 64 C 56 42 64 26 82 18" stroke="#388e3c" stroke-width="2" fill="none"/>
+  <use href="#flor" x="60" y="40"/>
+  <use href="#flor" x="68" y="27"/>
+  <use href="#flor" x="82" y="18"/>
+  <!-- Folhas largas na base -->
+  <path d="M60 66 C 48 50 30 52 24 60 C 36 66 50 68 60 66 Z" fill="#4caf50"/>
+  <path d="M60 66 C 72 50 90 52 96 60 C 84 66 70 68 60 66 Z" fill="#388e3c"/>
+  <rect x="40" y="64" width="40" height="6" fill="#795548"/>
+  <path d="M43 70 L77 70 L73 94 L47 94 Z" fill="#8d6e63"/>
+</svg>

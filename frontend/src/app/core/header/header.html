@@ -1,22 +1,23 @@
 <header class="header">
-    <img src="Imagens/Plantbox-Transparent.png" routerLink="/"/>
-    <h1>{{ titulo() }}</h1>
-    <nav>
-        <a routerLink="/produtos">Produtos</a>
-        <a class="cart-wrapper" routerLink="/carrinho">
-            <span class="cart-icon">Carrinho</span>
-            <span class="badge">{{qtdCarrinho()}}</span>
-        </a>
+    <!-- Logo: leva para a página inicial -->
+    <a class="logo" routerLink="/">
+        <img src="Imagens/Plantbox-Transparent.png" alt="Logo PlantBox"/>
+        <span>{{ titulo() }}</span>
+    </a>
 
-        @if (auth.logado()){
-            <a routerLink="/pedidos">Meus Pedidos</a>
-            @if (auth.ehAdmin()){
-                <a routerLink="/admin">Admin</a>
+    <!-- routerLinkActive coloca a classe "ativo" no link da tela atual -->
+    <nav>
+        <a routerLink="/produtos" routerLinkActive="ativo">Produtos</a>
+        <a routerLink="/carrinho" routerLinkActive="ativo">Carrinho ({{ qtdCarrinho() }})</a>
+
+        @if (auth.logado()) {
+            <a routerLink="/pedidos" routerLinkActive="ativo">Meus Pedidos</a>
+            @if (auth.ehAdmin()) {
+                <a routerLink="/admin" routerLinkActive="ativo">Admin</a>
             }
             <a href="javascript:void(0)" (click)="sair()">Sair</a>
         } @else {
-            <a routerLink="/login">Entrar</a>
+            <a routerLink="/login" routerLinkActive="ativo">Entrar</a>
         }
-        <!-- <a routerLink="/sobre">Sobre</a> -->
     </nav>
 </header>
