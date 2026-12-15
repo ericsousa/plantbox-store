@@ -1,13 +1,16 @@
+/* Caixa branca onde cada tela aparece, como no protótipo */
 .container {
-    flex: 1;
-    padding: 24px 16px;
-    max-width: 1100px;
-    width: 100%;
-    box-sizing: border-box;
-    margin: 0 auto;
-  }
-  
-  h2 {
-    color: #2f9e41;
-  }
-  
+  flex: 1;
+  width: calc(100% - 32px);
+  max-width: 1200px;
+  margin: 24px auto;
+  padding: 28px 32px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+}
+
+@media (max-width: 600px) {
+  .container { padding: 20px 16px; }
+}

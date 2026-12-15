@@ -10,7 +10,7 @@ import { Footer } from './core/footer/footer';
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly title = signal('Plantbox Store');
+  protected readonly title = signal('PlantBox');
   sobre?: string;
 
   x = signal(10);

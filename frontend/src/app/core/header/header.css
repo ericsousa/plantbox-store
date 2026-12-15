@@ -1,73 +1,48 @@
-header {
-    background: #1b6e25;
-    color: white;
-    padding: 10px;
-    text-align: right;
-    height: 80px
+/* Barra verde do topo: logo à esquerda, menu à direita */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 32px;
+  background: var(--verde);
 }
 
-h1 {
-  background: #1b6e25;  
-  color: white;
-  padding: 0px;
-  padding-left: 80px;
-  text-align: left;
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 1.4rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+.logo img { height: 44px; }
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
+/* Links do menu em formato de "pílula" */
+nav a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+nav a:hover { background: rgba(255, 255, 255, 0.15); }
 
-header nav a {
-    color: white;
-    margin: 0 10px;
-    text-decoration: none;
-    font-size:x-large
+/* A tela atual fica destacada em verde-claro */
+nav a.ativo {
+  background: var(--verde-claro);
+  font-weight: bold;
 }
 
-header img{
-    float: left;
-    position: absolute;
-    left: 0;
-    padding-left: 10px;
-    height: 90px;
+@media (max-width: 700px) {
+  .header { padding: 8px 16px; }
 }
-
-.cart-wrapper {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.6rem;
-    text-decoration: none;
-    color: #111;
-    cursor: pointer;
-  }
-  
-  .cart-wrapper:hover {
-    opacity: 0.8;
-  }
-  
-  .cart-icon {
-    font-size: 1.5rem;
-    line-height: 1;
-  }
-  
-  .cart-link {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  
-  .badge {
-    position: absolute;
-    top: -15px;
-    right: -15px;
-    background: #d32f2f;
-    color: #fff;
-    padding: 1px 1px;
-    font-size: 0.7rem;
-    font-weight: 500;
-    min-width: 10px;
-    text-align: center;
-    border: 2px solid #fff;
-    border-radius: 100px;
-  }
