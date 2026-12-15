@@ -1,5 +1,21 @@
-<app-header [titulo]="title()"></app-header>
-<main class="container">
-  <router-outlet></router-outlet>
-</main>
-<app-footer> </app-footer>
+<div class="pagina">
+  <app-header
+    [titulo]="title()"
+    (abrirCuidados)="modalAberto.set('cuidados')"
+    (abrirSobre)="modalAberto.set('sobre')"
+  />
+
+  <main class="conteudo">
+    <router-outlet />
+  </main>
+
+  <app-footer
+    (abrirCuidados)="modalAberto.set('cuidados')"
+    (abrirSobre)="modalAberto.set('sobre')"
+  />
+</div>
+
+<app-modal-informativo
+  [aberto]="modalAberto()"
+  (fechar)="modalAberto.set(null)"
+/>

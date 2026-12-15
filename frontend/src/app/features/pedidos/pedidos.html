@@ -1,6 +1,8 @@
 <section class="pedidos-page">
-  <h2>Meus pedidos</h2>
+  <h1>Meus pedidos</h1>
+  <p class="introducao">Acompanhe o histórico das compras realizadas na sua conta.</p>
 
+  <!-- Confirmação exibida logo após finalizar uma compra no carrinho -->
   @if (pedidoCriadoId()) {
     <p class="alerta sucesso" role="status">
       Pedido #{{ pedidoCriadoId() }} realizado com sucesso!
@@ -8,7 +10,7 @@
   }
 
   @if (carregando()) {
-    <div class="estado">
+    <div class="painel suave estado">
       <p>Carregando seus pedidos...</p>
     </div>
   } @else if (erro()) {
@@ -19,37 +21,45 @@
       </button>
     </div>
   } @else if (pedidos().length === 0) {
-    <div class="estado">
-      <p>Você ainda não fez nenhum pedido.</p>
-      <a class="btn btn-primario" routerLink="/produtos">Ver produtos</a>
+    <div class="painel suave estado vazio">
+      <app-imagem-produto nome="Suculenta" imagemUrl="Imagens/produtos/suculenta.svg" />
+      <h2>Você ainda não fez pedidos.</h2>
+      <a class="btn btn-primario" routerLink="/produtos">Continuar comprando</a>
     </div>
   } @else {
     <div class="lista-pedidos">
       @for (pedido of pedidos(); track pedido.id) {
-        <article class="pedido-card">
-          <!-- Faixa verde-clara: número, data e status -->
+        <article class="painel pedido">
+          <!-- Cabeçalho: número e data à esquerda, selo de status à direita -->
           <div class="pedido-topo">
-            <strong class="pedido-numero">Pedido #{{ pedido.id }}</strong>
-            <span class="pedido-data">{{ pedido.criadoEm | date:'dd/MM/yyyy HH:mm':'':'pt-BR' }}</span>
-            <span class="badge-status">{{ pedido.status }}</span>
+            <div>
+              <h3>Pedido #{{ pedido.id }}</h3>
+              <p class="pedido-data">{{ pedido.criadoEm | date:'dd/MM/yyyy · HH:mm' }}</p>
+            </div>
+            <span class="pill">{{ statusFormatado(pedido.status) }}</span>
           </div>
 
-          <!-- Itens: "2x Samambaia ..... R$ 59,80" -->
-          <ul class="pedido-itens">
+          <!-- Lista de produtos comprados neste pedido -->
+          <ul class="pedido-itens" aria-label="Itens do pedido">
             @for (item of pedido.itens; track item.produtoId) {
-              <li>
-                <span>
-                  {{ item.quantidade }}x {{ item.nome }}
-                  <small class="unitario">({{ item.precoUnitario | currency:'BRL':'symbol':'1.2-2':'pt-BR' }} cada)</small>
-                </span>
-                <span>{{ (item.quantidade * item.precoUnitario) | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</span>
+              <li class="pedido-item">
+                <app-imagem-produto [nome]="item.nome" [imagemUrl]="item.imagemUrl" />
+                <div class="item-info">
+                  <strong class="item-nome">{{ item.nome }}</strong>
+                  <p>{{ item.quantidade }} × {{ item.precoUnitario | currency:'BRL' }}</p>
+                </div>
+                <strong class="item-subtotal">
+                  {{ item.quantidade * item.precoUnitario | currency:'BRL' }}
+                </strong>
               </li>
             }
           </ul>
 
-          <p class="pedido-total">
-            Total: {{ pedido.total | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-          </p>
+          <!-- Rodapé com o valor total do pedido -->
+          <div class="pedido-total">
+            <span>Total do pedido</span>
+            <strong>{{ pedido.total | currency:'BRL' }}</strong>
+          </div>
         </article>
       }
     </div>

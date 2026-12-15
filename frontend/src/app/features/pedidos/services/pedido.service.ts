@@ -3,10 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../../../core/config/api';
 
-// Item enviado no corpo de POST /api/pedidos
+// Item enviado no corpo de POST /api/pedidos.
+// O precoEsperado permite ao backend conferir se o preço não mudou antes de fechar a compra.
 export interface ItemPedidoEnvio {
   produtoId: number;
   quantidade: number;
+  precoEsperado?: number;
 }
 
 // Resposta de sucesso (201) ao finalizar um pedido

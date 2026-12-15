@@ -1,150 +1,186 @@
 <section class="admin-page">
-  @if (mensagemSucesso()) {
-    <p class="alerta sucesso" role="status">{{ mensagemSucesso() }}</p>
-  }
+  <h1>Painel administrativo</h1>
+  <p class="introducao">Gerencie os produtos cadastrados na PlantBox.</p>
 
-  @if (erroAcao()) {
-    <p class="alerta erro" role="alert">{{ erroAcao() }}</p>
-  }
+  <div class="layout-admin">
+    <!-- Formulário único à esquerda para cadastrar ou editar produto -->
+    <form class="painel suave form-card" (ngSubmit)="salvar()" novalidate>
+      <h2>{{ editandoId() === null ? 'Novo produto' : 'Editar produto #' + editandoId() }}</h2>
 
-  <div class="admin-layout">
-    <!-- Tabela de produtos -->
-    <section>
-      <div class="lista-topo">
-        <h2>Gerenciar produtos</h2>
-        <!-- Limpa o formulário para cadastrar um produto novo -->
-        <button type="button" class="btn btn-primario" (click)="cancelarEdicao()">+ Novo produto</button>
+      <div class="campo">
+        <label for="admin-nome">Nome</label>
+        <input
+          id="admin-nome"
+          name="nome"
+          type="text"
+          maxlength="150"
+          [(ngModel)]="form.nome"
+          placeholder="Ex.: Samambaia"
+          required
+        />
       </div>
+
+      <div class="campo">
+        <label for="admin-preco">Preço (R$)</label>
+        <input
+          id="admin-preco"
+          name="preco"
+          type="number"
+          step="0.01"
+          min="0"
+          [(ngModel)]="form.preco"
+          placeholder="29,90"
+          required
+        />
+      </div>
+
+      <div class="campo">
+        <label for="admin-estoque">Estoque</label>
+        <input
+          id="admin-estoque"
+          name="estoque"
+          type="number"
+          step="1"
+          min="0"
+          [(ngModel)]="form.estoque"
+          placeholder="12"
+          required
+        />
+      </div>
+
+      <div class="campo">
+        <label for="admin-imagem">URL da imagem</label>
+        <input
+          id="admin-imagem"
+          name="imagemUrl"
+          type="url"
+          [(ngModel)]="form.imagemUrl"
+          placeholder="https://..."
+        />
+      </div>
+
+      @if (erroFormulario()) {
+        <p class="alerta erro erro-form" role="alert">{{ erroFormulario() }}</p>
+      }
+
+      <button type="submit" class="btn btn-primario btn-largo acao-form" [disabled]="salvando()">
+        @if (salvando()) {
+          Salvando...
+        } @else if (editandoId() === null) {
+          Cadastrar
+        } @else {
+          Salvar alterações
+        }
+      </button>
+
+      @if (editandoId() !== null) {
+        <button
+          type="button"
+          class="link cancelar-edicao"
+          [disabled]="salvando()"
+          (click)="cancelarEdicao()"
+        >
+          Cancelar
+        </button>
+      }
+    </form>
+
+    <!-- Gestão de produtos cadastrados à direita -->
+    <section class="painel gestao" aria-label="Produtos cadastrados">
+      <div class="gestao-topo">
+        <h2>Produtos cadastrados</h2>
+        <button
+          type="button"
+          class="link"
+          [disabled]="carregando()"
+          (click)="carregarProdutos()"
+        >
+          Atualizar
+        </button>
+      </div>
+
+      @if (mensagemSucesso()) {
+        <p class="alerta sucesso" role="status">{{ mensagemSucesso() }}</p>
+      }
+
+      @if (erroAcao()) {
+        <p class="alerta erro" role="alert">{{ erroAcao() }}</p>
+      }
 
       @if (carregando()) {
         <p class="estado">Carregando produtos...</p>
       } @else if (erroLista()) {
         <div class="estado alerta erro" role="alert">
           <p>{{ erroLista() }}</p>
-          <button type="button" class="btn btn-neutro" (click)="carregarProdutos()">
+          <button type="button" class="btn btn-primario" (click)="carregarProdutos()">
             Tentar novamente
           </button>
         </div>
       } @else if (produtos().length === 0) {
         <p class="estado">Nenhum produto cadastrado.</p>
       } @else {
-        <div class="tabela-wrapper">
-          <table class="tabela">
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th class="num">Preço</th>
-                <th class="num">Estoque</th>
-                <th class="centro">Ações</th>
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th>Preço</th>
+              <th>Estoque</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (produto of produtos(); track produto.id) {
+              <tr [class.editando]="editandoId() === produto.id">
+                <td class="celula-produto">
+                  <app-imagem-produto [nome]="produto.nome" [imagemUrl]="produto.imagemUrl" />
+                  <span>{{ produto.nome }}</span>
+                </td>
+                <td class="celula-preco">{{ produto.preco | currency:'BRL' }}</td>
+                <td class="celula-estoque">{{ produto.estoque }}</td>
+                <td class="celula-acoes">
+                  <div class="acoes">
+                    @if (confirmandoExclusaoId() === produto.id) {
+                      <button
+                        type="button"
+                        class="acao-tabela"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="cancelarExclusao()"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-tabela perigo"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="confirmarExclusao(produto)"
+                      >
+                        {{ excluindoId() === produto.id ? 'Excluindo...' : 'Confirmar exclusão' }}
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="acao-tabela"
+                        [disabled]="excluindoId() === produto.id"
+                        (click)="iniciarEdicao(produto)"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-tabela perigo"
+                        [disabled]="excluindoId() !== null"
+                        (click)="pedirConfirmacaoExclusao(produto.id)"
+                      >
+                        Excluir
+                      </button>
+                    }
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              @for (produto of produtos(); track produto.id) {
-                <tr [class.editando]="editandoId() === produto.id">
-                  <td class="nome">{{ produto.nome }}</td>
-                  <td class="num">{{ produto.preco | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}</td>
-                  <td class="num">{{ produto.estoque }}</td>
-                  <td class="centro">
-                    <div class="acoes">
-                      @if (confirmandoExclusaoId() === produto.id) {
-                        <span class="texto-confirmar">Excluir?</span>
-                        <button
-                          type="button"
-                          class="btn btn-perigo btn-pequeno"
-                          [disabled]="excluindoId() === produto.id"
-                          (click)="confirmarExclusao(produto)"
-                        >
-                          {{ excluindoId() === produto.id ? 'Excluindo...' : 'Confirmar' }}
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-neutro btn-pequeno"
-                          [disabled]="excluindoId() === produto.id"
-                          (click)="cancelarExclusao()"
-                        >
-                          Cancelar
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="btn btn-contorno btn-pequeno"
-                          [disabled]="excluindoId() === produto.id"
-                          (click)="iniciarEdicao(produto)"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-perigo btn-pequeno"
-                          [disabled]="excluindoId() !== null"
-                          (click)="pedirConfirmacaoExclusao(produto.id)"
-                        >
-                          Excluir
-                        </button>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+            }
+          </tbody>
+        </table>
       }
-    </section>
-
-    <!-- Formulário único para cadastrar e editar -->
-    <section class="painel form-card">
-      <h3>
-        @if (editandoId() === null) {
-          Novo produto
-        } @else {
-          Editar produto #{{ editandoId() }}
-        }
-      </h3>
-
-      <form (ngSubmit)="salvar()" novalidate>
-        <div class="campo">
-          <label for="admin-nome">Nome</label>
-          <input id="admin-nome" name="nome" type="text"
-                 [(ngModel)]="form.nome" placeholder="Ex.: Samambaia" required />
-        </div>
-
-        <div class="campo">
-          <label for="admin-preco">Preço (R$)</label>
-          <input id="admin-preco" name="preco" type="number" step="0.01" min="0"
-                 [(ngModel)]="form.preco" placeholder="0,00" required />
-        </div>
-
-        <div class="campo">
-          <label for="admin-imagem">URL da imagem</label>
-          <input id="admin-imagem" name="imagemUrl" type="url"
-                 [(ngModel)]="form.imagemUrl" placeholder="https://..." />
-        </div>
-
-        <div class="campo">
-          <label for="admin-estoque">Estoque</label>
-          <input id="admin-estoque" name="estoque" type="number" step="1" min="0"
-                 [(ngModel)]="form.estoque" placeholder="0" required />
-        </div>
-
-        @if (erroFormulario()) {
-          <p class="alerta erro" role="alert">{{ erroFormulario() }}</p>
-        }
-
-        <div class="acoes-form">
-          <button type="submit" class="btn btn-primario" [disabled]="salvando()">
-            {{ salvando() ? 'Salvando...' : 'Salvar' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-neutro"
-            [disabled]="salvando()"
-            (click)="cancelarEdicao()"
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
     </section>
   </div>
 </section>

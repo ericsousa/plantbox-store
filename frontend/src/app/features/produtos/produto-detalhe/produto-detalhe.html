@@ -1,34 +1,73 @@
 <section class="detalhe">
-    @if(carregando()){
-        <p>Carregando...</p>
-    }
-    @else if(erro()){
-        <p>{{ erro() }}</p>
-        <button class="btn ghost" (click)="voltar()">Voltar</button>
-    }
-    @else{
-        @if(!produto()){
-            <p>Produto não encontrado!</p>
-            <button class="btn ghost" (click)="voltar()">Voltar</button>
-        }
-        @else {
-            <article class="detalhe card">
-                <img class="thumb" [src]="produto()!.imageUrl" [alt]="produto()!.nome"/>
-                <div class="infos">
-                    <h2>{{produto()?.nome}}</h2>
-                    <p class="descricao">{{produto()!.descricao}}</p>
-                    @if(produto()!.promo){
-                        {{ produto()!.preco | desconto:10 | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                    }
-                    @else{
-                        {{ produto()!.preco | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                    }
+  <a class="link-voltar" routerLink="/produtos">← Voltar para o catálogo</a>
 
-                    <div class="acoes">
-                        <button class="btn ghost" (click)="voltar()">Voltar</button>
-                    </div>
-                </div>
-            </article>
+  @if (carregando()) {
+    <p class="estado">Carregando detalhes da planta...</p>
+  } @else if (erro()) {
+    <div class="erro-bloco" role="alert">
+      <p class="alerta erro">{{ erro() }}</p>
+      <button type="button" class="btn btn-contorno" (click)="voltar()">Voltar ao catálogo</button>
+    </div>
+  } @else if (produto(); as item) {
+    <article class="detalhe-grid">
+      <div class="foto-detalhe" [style.--bg-foto]="corDeFundo()">
+        <app-imagem-produto [nome]="item.nome" [imagemUrl]="item.imagemUrl" />
+      </div>
+
+      <div class="infos painel">
+        <h1>{{ item.nome }}</h1>
+
+        <p class="preco">{{ item.preco | currency: 'BRL' }}</p>
+
+        @if (esgotado()) {
+          <p class="estoque esgotado">Produto esgotado no momento</p>
+        } @else {
+          <p class="estoque">
+            Estoque disponível: <strong>{{ item.estoque }}</strong>
+            {{ item.estoque === 1 ? 'unidade' : 'unidades' }}
+          </p>
         }
-    }
+
+        @if (qtdNoCarrinho() > 0) {
+          <p class="aviso-carrinho">
+            Você já tem {{ qtdNoCarrinho() }}
+            {{ qtdNoCarrinho() === 1 ? 'unidade' : 'unidades' }} no carrinho.
+            <a routerLink="/carrinho">Ver carrinho</a>
+          </p>
+        }
+
+        <div class="acoes">
+          <button
+            type="button"
+            class="btn btn-primario btn-adicionar"
+            [class.adicionado]="adicionado()"
+            [disabled]="esgotado() || limiteAtingido() || adicionado()"
+            (click)="adicionarAoCarrinho()"
+          >
+            @if (esgotado()) {
+              Esgotado
+            } @else if (adicionado()) {
+              Adicionado ✓
+            } @else if (limiteAtingido()) {
+              Limite atingido
+            } @else {
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16l1 14H3L4 7Zm5 2V5a3 3 0 0 1 6 0v4" />
+              </svg>
+              Adicionar ao carrinho
+            }
+          </button>
+
+          <button type="button" class="btn btn-contorno" (click)="voltar()">
+            Voltar ao catálogo
+          </button>
+        </div>
+      </div>
+    </article>
+  } @else {
+    <div class="vazio painel">
+      <p class="estado">Produto não encontrado.</p>
+      <button type="button" class="btn btn-contorno" (click)="voltar()">Voltar ao catálogo</button>
+    </div>
+  }
 </section>

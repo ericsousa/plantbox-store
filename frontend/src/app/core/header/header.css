@@ -1,48 +1,165 @@
-/* Barra verde do topo: logo à esquerda, menu à direita */
+/* Cabeçalho limpo do protótipo V3 sobre o fundo #fcfbf7 */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 64px;
-  padding: 0 32px;
-  background: var(--verde);
+  gap: 12px;
+  height: clamp(68px, 7vw, 96px);
+  color: var(--verde-escuro);
+  font-size: clamp(13px, 1.15vw, 16px);
 }
 
-.logo {
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--verde-escuro);
+  font-size: clamp(22px, 2.2vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  text-decoration: none;
+}
+
+.marca img {
+  display: block;
+  width: 1.28em;
+  height: 1.28em;
+}
+
+.nav-principal {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #fff;
-  font-size: 1.4rem;
-  font-weight: bold;
+  gap: clamp(18px, 3vw, 42px);
+}
+
+.nav-principal a,
+.nav-principal button,
+.sessao a,
+.sessao button,
+.menu-mobile a,
+.menu-mobile button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-principal a:hover,
+.nav-principal button:hover,
+.sessao a:hover,
+.sessao button:hover,
+.menu-mobile a:hover,
+.menu-mobile button:hover,
+.link-carrinho:hover,
+.btn-menu:hover {
+  opacity: 0.72;
+}
+
+/* Destaque sutil no item da rota atual */
+.nav-principal a.ativo,
+.sessao a.ativo,
+.menu-mobile a.ativo {
+  border-bottom: 1.5px solid var(--verde-escuro);
+  font-weight: 600;
+}
+
+.ferramentas {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.7vw, 24px);
+}
+
+.sessao {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.link-carrinho {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  color: var(--verde-escuro);
   text-decoration: none;
 }
-.logo img { height: 44px; }
 
-nav {
+.link-carrinho.ativo {
+  font-weight: 700;
+}
+
+.link-carrinho svg,
+.btn-menu svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--verde);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.btn-menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--verde-escuro);
+  cursor: pointer;
+}
+
+.menu-mobile {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* Links do menu em formato de "pílula" */
-nav a {
-  padding: 8px 14px;
-  border-radius: 999px;
-  color: #fff;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 12px 0 18px;
+  border-top: 1px solid #dedfd5;
+  color: var(--verde-escuro);
   font-size: 0.95rem;
-  text-decoration: none;
-}
-nav a:hover { background: rgba(255, 255, 255, 0.15); }
-
-/* A tela atual fica destacada em verde-claro */
-nav a.ativo {
-  background: var(--verde-claro);
-  font-weight: bold;
 }
 
-@media (max-width: 700px) {
-  .header { padding: 8px 16px; }
+@media (max-width: 690px) {
+  .nav-principal,
+  .sessao {
+    display: none;
+  }
+
+  .btn-menu {
+    display: inline-flex;
+  }
+
+  .marca {
+    font-size: 22px;
+  }
+}
+
+@media (min-width: 691px) {
+  .menu-mobile {
+    display: none;
+  }
 }

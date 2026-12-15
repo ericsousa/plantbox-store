@@ -1,5 +1,88 @@
-.sobre{
-    max-width: 900px;
-    margin: 24px auto;
-    padding: 16px;
+.sobre {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.intro {
+  max-width: 62ch;
+}
+
+.intro h1 {
+  margin: 0 0 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
+  color: var(--texto);
+}
+
+.intro p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--texto-suave);
+}
+
+.blocos {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+}
+
+.painel h2 {
+  margin: 0 0 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.3rem, 2.1vw, 1.65rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  color: var(--texto);
+}
+
+.painel p {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--texto-suave);
+}
+
+.painel-equipe {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.equipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipe li {
+  padding: 6px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--verde-fundo);
+  color: var(--verde);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.acoes {
+  display: flex;
+}
+
+.btn-conhecer {
+  padding: 12px 26px;
+  border-radius: 999px;
+}
+
+@media (max-width: 720px) {
+  .blocos {
+    grid-template-columns: 1fr;
+  }
 }

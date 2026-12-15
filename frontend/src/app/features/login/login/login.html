@@ -1,73 +1,85 @@
-<section class="login-page">
-    <!-- Entrar -->
-    <div class="painel">
-        <h2>Entrar</h2>
-        <p class="sub">Acesse com sua conta</p>
+<h1>Sua conta</h1>
+<p class="introducao">
+  @if (voltarAoCarrinho) {
+    Entre ou crie sua conta para revisar o carrinho e finalizar o pedido.
+  } @else {
+    Acesse seus pedidos ou crie uma conta para começar a comprar.
+  }
+</p>
 
-        <form #formLogin="ngForm" (ngSubmit)="entrar(formLogin)" novalidate>
-            <div class="campo">
-                <label for="login-email">E-mail</label>
-                <input id="login-email" type="email" name="email" placeholder="voce@email.com"
-                       [(ngModel)]="dadosLogin.email" required email />
-                @if (formLogin.submitted && formLogin.controls['email'].invalid) {
-                    <small class="erro">Informe um e-mail válido.</small>
-                }
-            </div>
+@if (sessaoExpirada) {
+  <p role="alert" class="alerta erro">Sua sessão expirou. Entre novamente para continuar.</p>
+}
 
-            <div class="campo">
-                <label for="login-senha">Senha</label>
-                <input id="login-senha" type="password" name="senha" placeholder="********"
-                       [(ngModel)]="dadosLogin.senha" required />
-                @if (formLogin.submitted && formLogin.controls['senha'].invalid) {
-                    <small class="erro">Informe a senha.</small>
-                }
-            </div>
-
-            @if (erroLogin()) {
-                <p class="alerta erro">{{ erroLogin() }}</p>
-            }
-            <button type="submit" class="btn btn-primario btn-largo">Entrar</button>
-            <p class="dica">Ainda não tem conta? Use o cadastro ao lado.</p>
-        </form>
+<div class="formularios">
+  <!-- Cada referência ngForm acompanha os erros apenas do seu próprio formulário. -->
+  <form class="painel" #formLogin="ngForm" (ngSubmit)="entrar(formLogin)" novalidate>
+    <h2>Entrar</h2>
+    <div class="campo">
+      <label for="login-email">E-mail</label>
+      <input id="login-email" name="email" type="email" autocomplete="username"
+             [(ngModel)]="dadosLogin.email" #emailLogin="ngModel" required email maxlength="180"
+             [attr.aria-describedby]="formLogin.submitted && emailLogin.invalid ? 'erro-login-email' : null" />
+      @if (formLogin.submitted && emailLogin.invalid) {
+        <small id="erro-login-email" class="erro" role="alert">Informe um e-mail válido.</small>
+      }
     </div>
 
-    <!-- Criar conta -->
-    <div class="painel">
-        <h2>Criar conta</h2>
-        <p class="sub">Cadastre-se para comprar</p>
-
-        <form #formCadastro="ngForm" (ngSubmit)="cadastrar(formCadastro)" novalidate>
-            <div class="campo">
-                <label for="cad-nome">Nome</label>
-                <input id="cad-nome" type="text" name="nome" placeholder="Seu nome"
-                       [(ngModel)]="dadosCadastro.nome" required minlength="2" />
-                @if (formCadastro.submitted && formCadastro.controls['nome'].invalid) {
-                    <small class="erro">Informe seu nome.</small>
-                }
-            </div>
-
-            <div class="campo">
-                <label for="cad-email">E-mail</label>
-                <input id="cad-email" type="email" name="email" placeholder="voce@email.com"
-                       [(ngModel)]="dadosCadastro.email" required email />
-                @if (formCadastro.submitted && formCadastro.controls['email'].invalid) {
-                    <small class="erro">Informe um e-mail válido.</small>
-                }
-            </div>
-
-            <div class="campo">
-                <label for="cad-senha">Senha</label>
-                <input id="cad-senha" type="password" name="senha" placeholder="********"
-                       [(ngModel)]="dadosCadastro.senha" required minlength="6" />
-                @if (formCadastro.submitted && formCadastro.controls['senha'].invalid) {
-                    <small class="erro">A senha precisa ter pelo menos 6 caracteres.</small>
-                }
-            </div>
-
-            @if (erroCadastro()) {
-                <p class="alerta erro">{{ erroCadastro() }}</p>
-            }
-            <button type="submit" class="btn btn-primario btn-largo">Cadastrar</button>
-        </form>
+    <div class="campo">
+      <label for="login-senha">Senha</label>
+      <input id="login-senha" name="senha" type="password" autocomplete="current-password"
+             [(ngModel)]="dadosLogin.senha" #senhaLogin="ngModel" required
+             [attr.aria-describedby]="formLogin.submitted && senhaLogin.invalid ? 'erro-login-senha' : null" />
+      @if (formLogin.submitted && senhaLogin.invalid) {
+        <small id="erro-login-senha" class="erro" role="alert">Informe sua senha.</small>
+      }
     </div>
-</section>
+
+    @if (erroLogin()) {
+      <p class="alerta erro" role="alert">{{ erroLogin() }}</p>
+    }
+    <button class="btn btn-primario btn-largo" type="submit" [disabled]="enviando() !== null">
+      {{ enviando() === 'login' ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </form>
+
+  <form class="painel suave" #formCadastro="ngForm" (ngSubmit)="cadastrar(formCadastro)" novalidate>
+    <h2>Criar conta</h2>
+    <div class="campo">
+      <label for="cad-nome">Nome</label>
+      <input id="cad-nome" name="nome" type="text" autocomplete="name"
+             [(ngModel)]="dadosCadastro.nome" #nome="ngModel" required minlength="2" maxlength="120"
+             [attr.aria-describedby]="formCadastro.submitted && nome.invalid ? 'erro-cad-nome' : null" />
+      @if (formCadastro.submitted && nome.invalid) {
+        <small id="erro-cad-nome" class="erro" role="alert">Use pelo menos dois caracteres no nome.</small>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="cad-email">E-mail</label>
+      <input id="cad-email" name="email" type="email" autocomplete="email"
+             [(ngModel)]="dadosCadastro.email" #emailCadastro="ngModel" required email maxlength="180"
+             [attr.aria-describedby]="formCadastro.submitted && emailCadastro.invalid ? 'erro-cad-email' : null" />
+      @if (formCadastro.submitted && emailCadastro.invalid) {
+        <small id="erro-cad-email" class="erro" role="alert">Informe um e-mail válido.</small>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="cad-senha">Senha</label>
+      <input id="cad-senha" name="senha" type="password" autocomplete="new-password"
+             [(ngModel)]="dadosCadastro.senha" #senhaCadastro="ngModel" required minlength="6"
+             aria-describedby="dica-senha" />
+      <small id="dica-senha" [class.erro]="formCadastro.submitted && senhaCadastro.invalid">
+        Use pelo menos seis caracteres.
+      </small>
+    </div>
+
+    @if (erroCadastro()) {
+      <p class="alerta erro" role="alert">{{ erroCadastro() }}</p>
+    }
+    <button class="btn btn-primario btn-largo" type="submit" [disabled]="enviando() !== null">
+      {{ enviando() === 'cadastro' ? 'Cadastrando…' : 'Cadastrar' }}
+    </button>
+  </form>
+</div>

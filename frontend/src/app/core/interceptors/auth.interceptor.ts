@@ -45,9 +45,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(requisicao).pipe(
     catchError((erro: unknown) => {
-      // Se uma rota protegida devolver 401 com sessão ativa, limpa a sessão expirada sem esconder erro de login
-      if (erro instanceof HttpErrorResponse && erro.status === 401 && !rotaAuthPublica && token) {
-        auth.sair();
+      // Se uma rota protegida devolver 401 com sessão ativa, limpa a sessão expirada sem esconder erro de login.
+      // Comparar auth.token() === token evita chamar sair(true) duas vezes em requisições paralelas ou após troca de conta.
+      if (erro instanceof HttpErrorResponse && erro.status === 401 && !rotaAuthPublica && token && auth.token() === token) {
+        auth.sair(true);
       }
       return throwError(() => erro);
     }),

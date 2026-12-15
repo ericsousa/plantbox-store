@@ -1,112 +1,117 @@
-import { computed, effect, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { computed, effect, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { ItemPedido } from '../../../model/item-pedido';
 import { Produto } from '../../../model/produto';
 
 const CHAVE_CARRINHO = 'plantbox_carrinho';
-const CHAVE_CARRINHO_ANTIGA = 'lojatp1_carrinho';
+const CHAVE_ANTIGA = 'lojatp1_carrinho';
 
-@Injectable({
-  providedIn: 'root',
-})
+/** O catálogo, o cabeçalho e a página do carrinho compartilham a mesma lista. */
+@Injectable({ providedIn: 'root' })
 export class CarrinhoService {
-  private readonly platformId = inject(PLATFORM_ID);
-  private readonly isBrowser = isPlatformBrowser(this.platformId);
+  private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly lista = signal<ItemPedido[]>(this.lerItens());
 
-  private _listaItens = signal<ItemPedido[]>(this._carregarProdutos());
+  // Os componentes leem o signal e usam os métodos do serviço para alterar a lista.
+  readonly itens = this.lista.asReadonly();
 
-  itens = this._listaItens.asReadonly();
-  qtdItens = computed(() => this._listaItens().reduce((s, i) => s + i.quantidade, 0));
-  valorTotal = computed(() =>
-    this._listaItens().reduce((s, i) => s + i.quantidade * i.produto.preco, 0),
-  );
+  // Cada computed é recalculado quando a lista muda, sem atualizar o cabeçalho à mão.
+  readonly qtdItens = computed(() => {
+    let quantidade = 0;
+    for (const item of this.lista()) {
+      quantidade += item.quantidade;
+    }
+    return quantidade;
+  });
+
+  readonly valorTotal = computed(() => {
+    // Somar em centavos evita acumular erros de arredondamento de valores decimais.
+    let centavos = 0;
+    for (const item of this.lista()) {
+      centavos += Math.round(item.produto.preco * 100) * item.quantidade;
+    }
+    return centavos / 100;
+  });
 
   constructor() {
-    effect(() => {
-      // Persiste o VALOR do signal (_listaItens()), somente no navegador (compatível com SSR)
-      const listaAtual = this._listaItens();
-      if (!this.isBrowser) return;
+    if (!this.navegador) return;
 
+    // Salvar no navegador é um efeito da mudança da lista. Não é uma regra de cálculo.
+    effect(() => {
+      const itens = this.lista();
       try {
-        localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(listaAtual));
-        // Remove a chave anterior depois de persistir os itens na chave nova.
-        localStorage.removeItem(CHAVE_CARRINHO_ANTIGA);
+        localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(itens));
+        localStorage.removeItem(CHAVE_ANTIGA);
       } catch {
-        // Ignora falhas de armazenamento (ex.: modo privado ou cota cheia)
+        // Sem espaço ou sem permissão, o carrinho ainda funciona em memória.
       }
     });
   }
 
-  private _carregarProdutos(): ItemPedido[] {
-    if (!this.isBrowser) return [];
+  private lerItens(): ItemPedido[] {
+    if (!this.navegador) return [];
 
     try {
-      const conteudo = localStorage.getItem(CHAVE_CARRINHO)
-        ?? localStorage.getItem(CHAVE_CARRINHO_ANTIGA);
-      if (!conteudo) return [];
+      const texto = localStorage.getItem(CHAVE_CARRINHO) ?? localStorage.getItem(CHAVE_ANTIGA);
+      if (!texto) return [];
 
-      const lista = JSON.parse(conteudo);
-      if (!Array.isArray(lista)) {
-        localStorage.removeItem(CHAVE_CARRINHO);
-        return [];
+      const lista: unknown = JSON.parse(texto);
+      if (!Array.isArray(lista)) return [];
+
+      const itens: ItemPedido[] = [];
+      for (const item of lista) {
+        if (!this.itemValido(item)) continue;
+        const produto = item.produto;
+        if (itens.some(outro => outro.produto.id === produto.id)) continue;
+
+        // A versão anterior do catálogo salvava o endereço da imagem como imageUrl.
+        const antiga = 'imageUrl' in produto ? produto.imageUrl : '';
+        const imagemUrl = produto.imagemUrl ?? antiga;
+        itens.push({
+          produto: {
+            id: produto.id,
+            nome: produto.nome,
+            preco: produto.preco,
+            estoque: produto.estoque,
+            imagemUrl: typeof imagemUrl === 'string' ? imagemUrl : '',
+          },
+          quantidade: Math.min(item.quantidade, produto.estoque),
+        });
       }
-
-      // Descarta itens corrompidos ou fora do contrato e limita a quantidade ao estoque
-      return lista
-        .filter((item): item is ItemPedido => this._itemValido(item))
-        .map((item) => ({
-          produto: item.produto,
-          quantidade: Math.min(item.quantidade, item.produto.estoque),
-        }));
+      return itens;
     } catch {
-      try {
-        localStorage.removeItem(CHAVE_CARRINHO);
-      } catch {
-        // Ignora falha ao limpar chave corrompida
-      }
+      // O navegador pode bloquear o acesso ou guardar um JSON incompleto.
       return [];
     }
   }
 
-  private _itemValido(item: unknown): item is ItemPedido {
-    if (!item || typeof item !== 'object') return false;
-    const { produto, quantidade } = item as Partial<ItemPedido>;
-    if (!produto || typeof produto !== 'object') return false;
+  // Dados locais podem ter sido alterados fora da aplicação.
+  private itemValido(valor: unknown): valor is ItemPedido {
+    if (!valor || typeof valor !== 'object') return false;
+    const { produto, quantidade } = valor as Partial<ItemPedido>;
+    if (!produto || typeof quantidade !== 'number') return false;
 
-    const idValido = typeof produto.id === 'number' && Number.isInteger(produto.id) && produto.id > 0;
-    const nomeValido = typeof produto.nome === 'string' && produto.nome.trim().length > 0;
-    const precoValido = typeof produto.preco === 'number' && Number.isFinite(produto.preco) && produto.preco >= 0;
-    const estoqueValido =
-      typeof produto.estoque === 'number' && Number.isInteger(produto.estoque) && produto.estoque > 0;
-    const qtdValida = typeof quantidade === 'number' && Number.isInteger(quantidade) && quantidade > 0;
-
-    return idValido && nomeValido && precoValido && estoqueValido && qtdValida;
+    return Number.isInteger(produto.id) && produto.id > 0
+      && typeof produto.nome === 'string' && produto.nome.trim().length > 0
+      && Number.isFinite(produto.preco) && produto.preco >= 0
+      && Number.isInteger(produto.estoque) && produto.estoque > 0
+      && Number.isInteger(quantidade) && quantidade > 0;
   }
 
   adicionar(produto: Produto, quantidade = 1): void {
-    // Rejeita produto inválido, esgotado ou quantidade que não seja inteiro positivo
-    if (!produto || !Number.isInteger(produto.estoque) || produto.estoque <= 0) return;
+    if (!Number.isInteger(produto.estoque) || produto.estoque <= 0) return;
     if (!Number.isInteger(quantidade) || quantidade <= 0) return;
 
-    const itens = this._listaItens();
-    const idx = itens.findIndex((it) => it.produto.id === produto.id);
-
-    if (idx > -1) {
-      // Gera um NOVO array para disparar computed() e effect(), respeitando o limite de estoque
-      const novaQtd = Math.min(produto.estoque, itens[idx].quantidade + quantidade);
-      this._listaItens.set(
-        itens.map((item, i) => (i === idx ? { produto, quantidade: novaQtd } : item)),
-      );
-      return;
+    // Uma nova lista sinaliza a alteração ao Angular, mesmo ao repetir o produto.
+    const itens = [...this.lista()];
+    const indice = itens.findIndex(item => item.produto.id === produto.id);
+    if (indice === -1) {
+      itens.push({ produto, quantidade: Math.min(quantidade, produto.estoque) });
+    } else {
+      const soma = itens[indice].quantidade + quantidade;
+      itens[indice] = { produto, quantidade: Math.min(soma, produto.estoque) };
     }
-
-    const qtdLimitada = Math.min(produto.estoque, quantidade);
-    const novoProd: ItemPedido = { quantidade: qtdLimitada, produto };
-    this._listaItens.set([...itens, novoProd]);
-  }
-
-  remover(id: number): void {
-    this._listaItens.set(this._listaItens().filter((i) => i.produto.id !== id));
+    this.lista.set(itens);
   }
 
   atualizarQtd(id: number, quantidade: number): void {
@@ -116,23 +121,45 @@ export class CarrinhoService {
       return;
     }
 
-    const itens = this._listaItens();
-    const existente = itens.find((it) => it.produto.id === id);
-    if (!existente) return;
+    const itens = [...this.lista()];
+    const indice = itens.findIndex(item => item.produto.id === id);
+    if (indice < 0) return;
 
-    if (existente.produto.estoque <= 0) {
-      this.remover(id);
-      return;
-    }
+    const produto = itens[indice].produto;
+    itens[indice] = { produto, quantidade: Math.min(quantidade, produto.estoque) };
+    this.lista.set(itens);
+  }
 
-    // Limita a edição ao estoque disponível e cria novo array para atualizar signals derivados
-    const qtdLimitada = Math.min(existente.produto.estoque, quantidade);
-    this._listaItens.set(
-      itens.map((item) => (item.produto.id === id ? { ...item, quantidade: qtdLimitada } : item)),
-    );
+  remover(id: number): void {
+    this.lista.set(this.lista().filter(item => item.produto.id !== id));
   }
 
   limpar(): void {
-    this._listaItens.set([]);
+    this.lista.set([]);
+  }
+
+  /** Atualiza o que veio do navegador e informa ao cliente o que mudou na compra. */
+  sincronizar(catalogo: Produto[]): string[] {
+    const itens: ItemPedido[] = [];
+    const avisos: string[] = [];
+
+    for (const item of this.lista()) {
+      const produto = catalogo.find(p => p.id === item.produto.id);
+      if (!produto || produto.estoque === 0) {
+        avisos.push(`${item.produto.nome} ficou indisponível e saiu do carrinho.`);
+        continue;
+      }
+
+      if (produto.preco !== item.produto.preco) {
+        avisos.push(`O preço de ${produto.nome} mudou. Confira o novo total antes de finalizar.`);
+      }
+      const quantidade = Math.min(item.quantidade, produto.estoque);
+      if (quantidade !== item.quantidade) {
+        avisos.push(`${produto.nome}: quantidade ajustada para ${quantidade} por falta de estoque.`);
+      }
+      itens.push({ produto, quantidade });
+    }
+    this.lista.set(itens);
+    return avisos;
   }
 }

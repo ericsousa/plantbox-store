@@ -1,139 +1,136 @@
-import { CommonModule, registerLocaleData } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, LOCALE_ID, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth/auth.service';
+import { ItemPedido } from '../../../model/item-pedido';
+import { ImagemProduto } from '../../../shared/imagem-produto/imagem-produto';
 import { ItemPedidoEnvio, PedidoService } from '../../pedidos/services/pedido.service';
+import { ProdutoService } from '../../produtos/services/produto.service';
 import { CarrinhoService } from '../services/carrinho.service';
-
-import localePt from '@angular/common/locales/pt';
-
-registerLocaleData(localePt);
-registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-carrinho',
-  imports: [CommonModule],
+  imports: [CurrencyPipe, RouterLink, ImagemProduto],
   templateUrl: './carrinho.html',
   styleUrl: './carrinho.css',
-  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
 })
-export class Carrinho {
-  private carrinho = inject(CarrinhoService);
-  private auth = inject(AuthService);
-  private pedidoService = inject(PedidoService);
-  private router = inject(Router);
+export class Carrinho implements OnInit {
+  private readonly carrinho = inject(CarrinhoService);
+  private readonly auth = inject(AuthService);
+  private readonly pedidoService = inject(PedidoService);
+  private readonly produtoService = inject(ProdutoService);
+  private readonly router = inject(Router);
+  private readonly pagina = inject(DestroyRef);
 
-  produtos = this.carrinho.itens;
-  total = this.carrinho.valorTotal;
-  qtdProd = this.carrinho.qtdItens;
+  readonly produtos = this.carrinho.itens;
+  readonly total = this.carrinho.valorTotal;
+  readonly qtdProd = this.carrinho.qtdItens;
 
-  // Estado visual do checkout real
-  finalizando = signal(false);
-  erroCheckout = signal('');
+  readonly verificando = signal(false);
+  readonly falhaConsulta = signal(false);
+  readonly finalizando = signal(false);
+  readonly ocupado = computed(() => this.verificando() || this.finalizando());
+  readonly avisos = signal<string[]>([]);
+  readonly erroCheckout = signal('');
+
+  ngOnInit(): void {
+    this.conferirProdutos();
+  }
+
+  // O preço e o estoque salvos no navegador podem ter mudado desde a última visita.
+  conferirProdutos(): void {
+    if (this.ocupado() || this.produtos().length === 0) return;
+    this.verificando.set(true);
+    this.falhaConsulta.set(false);
+
+    // Ao sair da página, cancela a leitura para evitar atualizar um carrinho mais novo.
+    this.produtoService.listar().pipe(takeUntilDestroyed(this.pagina)).subscribe({
+      next: (catalogo) => {
+        this.avisos.set(this.carrinho.sincronizar(catalogo));
+        this.verificando.set(false);
+      },
+      error: () => {
+        // Uma falha de rede não significa que os itens deixaram de existir.
+        this.verificando.set(false);
+        this.falhaConsulta.set(true);
+      },
+    });
+  }
+
+  atualizar(item: ItemPedido, campo: HTMLInputElement): void {
+    // Deixa o cliente apagar o valor enquanto digita. O blur restaura o campo vazio.
+    if (campo.value === '') return;
+    const quantidade = campo.valueAsNumber;
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
+      campo.value = String(item.quantidade);
+      return;
+    }
+
+    this.erroCheckout.set('');
+    const limitada = Math.min(quantidade, item.produto.estoque);
+    campo.value = String(limitada);
+    this.carrinho.atualizarQtd(item.produto.id, limitada);
+  }
 
   remover(id: number): void {
     this.erroCheckout.set('');
     this.carrinho.remover(id);
   }
 
-  atualizar(id: number, event: Event): void {
-    this.erroCheckout.set('');
-    const input = event.target as HTMLInputElement;
-    // Enquanto o usuário apaga o campo para digitar outra quantidade, não remove o item
-    if (input.value.trim() === '') return;
-
-    const qtd = Number(input.value);
-
-    if (!Number.isInteger(qtd)) {
-      const atual = this.produtos().find((i) => i.produto.id === id);
-      if (atual) input.value = String(atual.quantidade);
-      return;
-    }
-
-    this.carrinho.atualizarQtd(id, qtd);
-
-    // Sincroniza o input caso a quantidade tenha sido limitada ao estoque disponível
-    const atualizado = this.produtos().find((i) => i.produto.id === id);
-    if (atualizado && String(atualizado.quantidade) !== input.value) {
-      input.value = String(atualizado.quantidade);
-    }
-  }
-
-  restaurarInputSeVazio(id: number, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.value.trim() !== '') return;
-
-    const atual = this.produtos().find((i) => i.produto.id === id);
-    if (atual) input.value = String(atual.quantidade);
-  }
-
   limpar(): void {
-    if (this.finalizando()) return;
+    if (this.ocupado()) return;
     this.erroCheckout.set('');
+    this.avisos.set([]);
     this.carrinho.limpar();
   }
 
   checkout(): void {
-    // Impede envio se o carrinho estiver vazio ou se já existir uma requisição em andamento
-    if (this.produtos().length === 0 || this.finalizando()) return;
+    if (this.ocupado() || this.falhaConsulta() || !this.produtos().length) return;
 
-    // Visitante não perde os itens do carrinho: é redirecionado para fazer login
     if (!this.auth.logado()) {
-      this.router.navigate(['/login']);
+      this.router.navigate(['/login'], { queryParams: { retorno: 'carrinho' } });
       return;
     }
 
-    const itens: ItemPedidoEnvio[] = this.produtos().map((item) => ({
+    // O servidor compara o preço exibido com o atual e calcula o total pelo banco.
+    const itens: ItemPedidoEnvio[] = this.produtos().map(item => ({
       produtoId: item.produto.id,
       quantidade: item.quantidade,
+      precoEsperado: item.produto.preco,
     }));
 
     this.finalizando.set(true);
     this.erroCheckout.set('');
-
+    this.avisos.set([]);
     this.pedidoService.criarPedido(itens).subscribe({
-      next: (pedidoCriado) => {
-        // Só limpa o carrinho depois da confirmação (201) da API
+      next: (pedido) => {
+        // Só o sucesso do POST confirma que a venda foi registrada.
         this.carrinho.limpar();
         this.finalizando.set(false);
-        this.router.navigate(['/pedidos'], {
-          state: { pedidoCriadoId: pedidoCriado.id },
-        });
+        this.router.navigate(['/pedidos'], { state: { pedidoCriadoId: pedido.id } });
       },
-      error: (err: HttpErrorResponse) => {
-        // Em qualquer erro, mantém o carrinho intacto e exibe mensagem clara ao usuário
+      error: (erro: HttpErrorResponse) => {
         this.finalizando.set(false);
-        this.erroCheckout.set(this.extrairMensagemErro(err));
+        this.erroCheckout.set(this.mensagemErro(erro));
+        // O catálogo pode mudar entre a consulta inicial e o clique em Finalizar.
+        // Atualiza os valores sem reenviar a compra em nome do usuário.
+        if (erro.status === 404 || erro.status === 409) this.conferirProdutos();
       },
     });
   }
 
-  continuarComprando(): void {
-    this.router.navigate(['/produtos']);
-  }
-
-  private extrairMensagemErro(err: HttpErrorResponse): string {
-    const mensagemApi = typeof err.error?.erro === 'string' ? err.error.erro : '';
-
-    if (err.status === 409) {
-      const disponivel = err.error?.disponivel;
-      if (mensagemApi && typeof disponivel === 'number') {
-        return `${mensagemApi}. Estoque disponível: ${disponivel}.`;
-      }
-      return mensagemApi || 'Estoque insuficiente para um ou mais itens do carrinho.';
+  private mensagemErro(erro: HttpErrorResponse): string {
+    if (erro.status === 0) return 'Não foi possível conectar ao servidor. Tente novamente.';
+    if (erro.error?.codigo === 'PRECO_ALTERADO') {
+      return 'O preço mudou e o pedido não foi registrado. Revise o carrinho.';
     }
 
-    if (mensagemApi) return mensagemApi;
-
-    if (err.status === 401) {
-      return 'Sua sessão expirou. Faça login novamente para finalizar a compra.';
+    const mensagem = erro.error?.erro;
+    if (erro.status === 409 && typeof erro.error?.disponivel === 'number') {
+      return `${mensagem || 'Estoque insuficiente'}. Estoque disponível: ${erro.error.disponivel}.`;
     }
-
-    if (err.status === 0) {
-      return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
-    }
-
-    return 'Não foi possível finalizar o pedido. Tente novamente.';
+    return mensagem || 'Não foi possível finalizar o pedido. Tente novamente.';
   }
 }

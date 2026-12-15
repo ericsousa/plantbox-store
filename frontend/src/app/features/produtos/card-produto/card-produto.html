@@ -1,0 +1,41 @@
+<article class="card">
+  <!-- Clicar na ilustração leva à página de detalhes da planta -->
+  <a
+    class="foto"
+    [routerLink]="['/produtos', produto().id]"
+    [style.--bg-foto]="corDeFundo()"
+    [attr.aria-label]="'Ver detalhes de ' + produto().nome"
+  >
+    <app-imagem-produto [nome]="produto().nome" [imagemUrl]="produto().imagemUrl" />
+  </a>
+
+  <h3 class="titulo">
+    <a [routerLink]="['/produtos', produto().id]">{{ produto().nome }}</a>
+  </h3>
+
+  <div class="linha-preco">
+    <span class="preco">{{ produto().preco | currency: 'BRL' }}</span>
+    <span class="estoque">Estoque: {{ produto().estoque }}</span>
+  </div>
+
+  <button
+    type="button"
+    class="btn-comprar"
+    [class.adicionado]="adicionado()"
+    [disabled]="esgotado() || limiteAtingido() || adicionado()"
+    (click)="adicionar()"
+  >
+    @if (esgotado()) {
+      Esgotado
+    } @else if (adicionado()) {
+      Adicionado ✓
+    } @else if (limiteAtingido()) {
+      Limite atingido
+    } @else {
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h16l1 14H3L4 7Zm5 2V5a3 3 0 0 1 6 0v4" />
+      </svg>
+      Adicionar ao carrinho
+    }
+  </button>
+</article>
