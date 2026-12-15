@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <defs>
+    <path id="folha" d="M0 0 C -10 -6 -10 -22 0 -26 C 10 -22 10 -6 0 0 Z"/>
+  </defs>
+  <g transform="translate(60 66) scale(1.4)">
+    <use href="#folha" fill="#305d40" transform="rotate(-80)"/>
+    <use href="#folha" fill="#305d40" transform="rotate(80)"/>
+    <use href="#folha" fill="#538156" transform="rotate(-52)"/>
+    <use href="#folha" fill="#538156" transform="rotate(52)"/>
+    <use href="#folha" fill="#83a363" transform="rotate(-26)"/>
+    <use href="#folha" fill="#83a363" transform="rotate(26)"/>
+    <use href="#folha" fill="#98b876" transform="scale(1.05)"/>
+    <use href="#folha" fill="#b7ca94" transform="rotate(-30) scale(0.55)"/>
+    <use href="#folha" fill="#b7ca94" transform="rotate(30) scale(0.55)"/>
+  </g>
+  <rect x="40" y="64" width="40" height="6" fill="#b25d40"/>
+  <path d="M43 70 L77 70 L73 94 L47 94 Z" fill="#d4855e"/>
+</svg>

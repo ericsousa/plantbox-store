@@ -1,8 +1,8 @@
-import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
 import { API_URL } from '../../../core/config/api';
-import { ProdutoMapper } from '../../../model/produto';
+import { DadosProduto, Produto } from '../../../model/produto';
 import { ProdutoService } from './produto.service';
 
 describe('ProdutoService', () => {
@@ -21,8 +21,22 @@ describe('ProdutoService', () => {
     httpMock.verify();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  it('lista produtos via GET /api/produtos no contrato unificado', () => {
+    const catalogo: Produto[] = [
+      { id: 1, nome: 'Samambaia', preco: 49.9, imagemUrl: '/img/samambaia.svg', estoque: 6 },
+      { id: 2, nome: 'Cacto', preco: 25, imagemUrl: '', estoque: 10 },
+    ];
+
+    let recebido: Produto[] = [];
+    service.listar().subscribe((lista) => {
+      recebido = lista;
+    });
+
+    const req = httpMock.expectOne(`${API_URL}/produtos`);
+    expect(req.request.method).toBe('GET');
+    req.flush(catalogo);
+
+    expect(recebido).toEqual(catalogo);
   });
 
   it('propaga erro HTTP em listar() em vez de mascarar como lista vazia', () => {
@@ -38,40 +52,121 @@ describe('ProdutoService', () => {
     expect(erroCapturado).toBe(true);
   });
 
-  it('busca produto real por ID via GET /api/produtos/:id e trata 404 como undefined', () => {
-    let resultado: unknown;
-    service.getByID(7).subscribe((p) => {
+  it('busca produto por ID via GET /api/produtos/:id e trata 404/400 como undefined', () => {
+    let resultado: Produto | undefined;
+    service.buscarPorId(7).subscribe((p) => {
       resultado = p;
     });
 
     const req = httpMock.expectOne(`${API_URL}/produtos/7`);
+    expect(req.request.method).toBe('GET');
     req.flush({ id: 7, nome: 'Orquídea', preco: 89.9, imagemUrl: '/img/orq.jpg', estoque: 4 });
-    expect(resultado).toMatchObject({ id: 7, nome: 'Orquídea', preco: 89.9, estoque: 4 });
+    expect(resultado).toEqual({
+      id: 7,
+      nome: 'Orquídea',
+      preco: 89.9,
+      imagemUrl: '/img/orq.jpg',
+      estoque: 4,
+    });
 
-    let naoEncontrado: unknown = 'inicial';
-    service.getByID(999).subscribe((p) => {
+    let naoEncontrado: Produto | undefined | string = 'inicial';
+    service.buscarPorId(999).subscribe((p) => {
       naoEncontrado = p;
     });
     const req404 = httpMock.expectOne(`${API_URL}/produtos/999`);
     req404.flush({ erro: 'Produto não encontrado' }, { status: 404, statusText: 'Not Found' });
     expect(naoEncontrado).toBeUndefined();
+
+    let requisicaoInvalida: Produto | undefined | string = 'inicial';
+    service.buscarPorId(888).subscribe((p) => {
+      requisicaoInvalida = p;
+    });
+    const req400 = httpMock.expectOne(`${API_URL}/produtos/888`);
+    req400.flush({ erro: 'ID inválido' }, { status: 400, statusText: 'Bad Request' });
+    expect(requisicaoInvalida).toBeUndefined();
   });
 
-  it('serializa ProdutoMapper.toJson com as chaves do contrato da API', () => {
-    const payload = ProdutoMapper.toJson({
-      id: 1,
-      nome: '  Suculenta  ',
-      preco: 25,
-      descricao: 'Ignorada',
-      imageUrl: '/img/suc.jpg',
-      estoque: 10,
+  it('retorna undefined sem chamar a API para IDs inválidos e propaga erro 500 em buscarPorId()', () => {
+    let resultadoInvalido: Produto | undefined | string = 'inicial';
+    service.buscarPorId(0).subscribe((p) => {
+      resultadoInvalido = p;
+    });
+    service.buscarPorId(-3).subscribe((p) => {
+      resultadoInvalido = p;
+    });
+    service.buscarPorId(1.5).subscribe((p) => {
+      resultadoInvalido = p;
     });
 
-    expect(payload).toEqual({
-      nome: 'Suculenta',
-      preco: 25,
-      imagemUrl: '/img/suc.jpg',
-      estoque: 10,
+    httpMock.expectNone(`${API_URL}/produtos/0`);
+    httpMock.expectNone(`${API_URL}/produtos/-3`);
+    httpMock.expectNone(`${API_URL}/produtos/1.5`);
+    expect(resultadoInvalido).toBeUndefined();
+
+    let statusErro = 0;
+    service.buscarPorId(5).subscribe({
+      error: (err) => {
+        statusErro = err.status;
+      },
     });
+    const req500 = httpMock.expectOne(`${API_URL}/produtos/5`);
+    req500.flush({ erro: 'Erro interno' }, { status: 500, statusText: 'Server Error' });
+    expect(statusErro).toBe(500);
+  });
+
+  it('cria produto via POST /api/produtos', () => {
+    const dados: DadosProduto = {
+      nome: 'Jiboia',
+      preco: 39.9,
+      imagemUrl: '/img/jiboia.svg',
+      estoque: 12,
+    };
+    let criado: Produto | undefined;
+
+    service.criar(dados).subscribe((p) => {
+      criado = p;
+    });
+
+    const req = httpMock.expectOne(`${API_URL}/produtos`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(dados);
+    req.flush({ id: 10, ...dados });
+
+    expect(criado).toEqual({ id: 10, ...dados });
+  });
+
+  it('atualiza produto via PUT /api/produtos/:id enviando estoqueEsperado', () => {
+    const dados: DadosProduto = {
+      nome: 'Jiboia Grande',
+      preco: 54.9,
+      imagemUrl: '/img/jiboia.svg',
+      estoque: 15,
+    };
+    let atualizado: Produto | undefined;
+
+    service.atualizar(10, dados, 12).subscribe((p) => {
+      atualizado = p;
+    });
+
+    const req = httpMock.expectOne(`${API_URL}/produtos/10`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ ...dados, estoqueEsperado: 12 });
+    req.flush({ id: 10, ...dados });
+
+    expect(atualizado).toEqual({ id: 10, ...dados });
+  });
+
+  it('exclui produto via DELETE /api/produtos/:id', () => {
+    let concluiu = false;
+
+    service.excluir(10).subscribe(() => {
+      concluiu = true;
+    });
+
+    const req = httpMock.expectOne(`${API_URL}/produtos/10`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(concluiu).toBe(true);
   });
 });

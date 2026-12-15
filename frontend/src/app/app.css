@@ -1,13 +1,15 @@
-.container {
-    flex: 1;
-    padding: 24px 16px;
-    max-width: 1100px;
-    width: 100%;
-    box-sizing: border-box;
-    margin: 0 auto;
-  }
-  
-  h2 {
-    color: #2f9e41;
-  }
-  
+/* Estrutura principal sobre o fundo contínuo #fcfbf7, sem caixa branca pesada */
+.pagina {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 5%;
+}
+
+.conteudo {
+  flex: 1;
+  padding: clamp(14px, 2vw, 28px) 0 clamp(28px, 3.5vw, 48px);
+}

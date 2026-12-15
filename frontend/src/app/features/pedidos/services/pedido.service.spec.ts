@@ -30,10 +30,10 @@ describe('PedidoService', () => {
     httpMock.verify();
   });
 
-  it('envia POST /api/pedidos com os itens e retorna o pedido criado', () => {
+  it('envia POST /api/pedidos com os itens incluindo precoEsperado e retorna o pedido criado', () => {
     const itens: ItemPedidoEnvio[] = [
-      { produtoId: 1, quantidade: 2 },
-      { produtoId: 3, quantidade: 1 },
+      { produtoId: 1, quantidade: 2, precoEsperado: 49.9 },
+      { produtoId: 3, quantidade: 1, precoEsperado: 30 },
     ];
     const respostaEsperada: PedidoCriado = {
       id: 42,
@@ -49,7 +49,12 @@ describe('PedidoService', () => {
 
     const req = httpMock.expectOne(baseUrl);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ itens });
+    expect(req.request.body).toEqual({
+      itens: [
+        { produtoId: 1, quantidade: 2, precoEsperado: 49.9 },
+        { produtoId: 3, quantidade: 1, precoEsperado: 30 },
+      ],
+    });
     expect(req.request.headers.has('Authorization')).toBe(false);
 
     req.flush(respostaEsperada, { status: 201, statusText: 'Created' });
@@ -90,7 +95,7 @@ describe('PedidoService', () => {
 
   it('propaga erros HTTP sem engolir em criarPedido e listarMeusPedidos', () => {
     let erroCriacao: HttpErrorResponse | undefined;
-    service.criarPedido([{ produtoId: 1, quantidade: 10 }]).subscribe({
+    service.criarPedido([{ produtoId: 1, quantidade: 10, precoEsperado: 40 }]).subscribe({
       error: (err) => {
         erroCriacao = err;
       },

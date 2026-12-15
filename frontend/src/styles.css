@@ -1,3 +1,28 @@
+@import '@fontsource-variable/dm-sans';
+
+/* Paleta e tokens visuais globais do protótipo V3 da PlantBox */
+:root {
+  --fundo: #fcfbf7;
+  --superficie: #ffffff;
+  --verde: #214d36;
+  --verde-escuro: #1b392b;
+  --verde-claro: #45684a;
+  --verde-fundo: #eceee1;
+  --verde-painel: #edf1e6;
+  --borda: #e2e4da;
+  --borda-campo: #cfd7cc;
+  --texto: #203b2e;
+  --texto-suave: #515e53;
+  --vermelho: #963f31;
+  --foco: #bb7c38;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html,
 body {
   height: 100%;
@@ -8,8 +33,11 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: #f9fafb;
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: 'DM Sans Variable', 'DM Sans', Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 app-root {
@@ -18,8 +46,249 @@ app-root {
   flex: 1;
 }
 
-app-footer {
-  margin-top: auto;
-  color: #fff;
+[hidden] {
+  display: none !important;
+}
+
+/* Destaque visível de foco para navegação por teclado */
+*:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+}
+
+/* Tipografia editorial dos títulos principais */
+h1,
+h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  color: var(--verde-escuro);
+}
+
+h1 {
+  font-size: clamp(32px, 4.2vw, 54px);
+  line-height: 1.05;
+}
+
+h2 {
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.15;
+}
+
+h3 {
+  margin: 0;
+  color: var(--verde-escuro);
+}
+
+/* Botões reutilizáveis em todas as telas */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primario {
+  background: var(--verde);
+  color: #ffffff;
+}
+
+.btn-primario:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn-contorno {
+  background: var(--superficie);
+  color: var(--verde);
+  border-color: var(--borda-campo);
+}
+
+.btn-contorno:hover:not(:disabled) {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: #ffffff;
+}
+
+.btn-perigo {
+  background: var(--superficie);
+  color: var(--vermelho);
+  border-color: var(--vermelho);
+}
+
+.btn-perigo:hover:not(:disabled) {
+  background: #faeeec;
+}
+
+.btn-neutro {
+  background: var(--superficie);
+  color: var(--texto-suave);
+  border-color: var(--borda);
+}
+
+.btn-neutro:hover:not(:disabled) {
+  background: var(--verde-painel);
+  color: var(--texto);
+}
+
+.btn-pequeno {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+}
+
+.btn-largo {
+  width: 100%;
+}
+
+/* Cartões e blocos de conteúdo (formulários, resumo, listas) */
+.painel {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 18px;
+  padding: clamp(18px, 2.3vw, 34px);
+  min-width: 0;
+}
+
+.painel.suave {
+  background: var(--verde-painel);
+  border-color: #e4e8dc;
+}
+
+/* Estado vazio ou de aviso centralizado dentro de uma tela */
+.estado {
+  text-align: center;
+  padding: clamp(28px, 4vw, 56px) clamp(18px, 2.5vw, 32px);
+}
+
+/* Campos de formulário (login, cadastro e administração) */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.campo label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.campo input,
+.campo select,
+.campo textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borda-campo);
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.campo .erro {
+  color: var(--vermelho);
+  font-size: 0.85rem;
+}
+
+/* Mensagens de retorno (sucesso, erro e avisos suaves) */
+.alerta {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.alerta p {
+  margin: 0;
+}
+
+.alerta p + p {
+  margin-top: 6px;
+}
+
+.alerta.sucesso {
+  background: #e4efe0;
+  border-color: #bfd6b8;
+  color: var(--verde-escuro);
+}
+
+.alerta.erro {
+  background: #faeeec;
+  border-color: #e3bfb8;
+  color: var(--vermelho);
+}
+
+.alerta.suave {
+  background: var(--verde-painel);
+  border-color: var(--borda);
+  color: var(--texto);
+}
+
+/* Etiqueta em formato de pílula (ex.: status de pedido) */
+.pill {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 18px;
+  background: #dcebd6;
+  color: #325632;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Tabelas limpas usadas em listagens administrativas */
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.tabela th {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--borda);
+  color: var(--texto-suave);
+  font-weight: 500;
+  text-align: left;
+}
+
+.tabela td {
+  padding: 12px 8px;
+  border-bottom: 1px solid #e7eae2;
+  vertical-align: middle;
+}
+
+.tabela tr:last-child td {
+  border-bottom: 0;
+}
+
+.tabela .num {
+  text-align: right;
+}
+
+.tabela .centro {
   text-align: center;
 }

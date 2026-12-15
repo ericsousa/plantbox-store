@@ -1,24 +1,51 @@
-<section class="catalogo">
-    <header class="barradetarefas">
-        <h2>Catálogo de Plantas</h2>
-        <div class="acoes-header">
+<!-- Banner inicial (Hero) com arte botânica em camadas -->
+<section class="hero" aria-label="Apresentação da PlantBox">
+  <div class="arte" aria-hidden="true">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="none">
+      <circle cx="235" cy="165" r="143" fill="#d8dfc5" />
+      <circle cx="305" cy="70" r="35" fill="#edbc70" />
+      <path d="M0 300Q80 170 172 183T400 129V300" fill="#b2c39c" />
+      <path d="M0 300Q182 278 400 169V300" fill="#859e78" />
+      <path d="M0 300Q105 206 400 238V300" fill="#dfc7a4" />
+      <ellipse cx="223" cy="270" rx="138" ry="9" fill="#c1a984" />
+    </svg>
+    <img class="planta-principal" src="Imagens/produtos/espada.svg" alt="" />
+    <img class="planta-direita" src="Imagens/produtos/jiboia.svg" alt="" />
+    <img class="planta-esquerda" src="Imagens/produtos/suculenta.svg" alt="" />
+  </div>
+
+  <div class="hero-conteudo">
+    <h1>Mais verde<br />para o <i>seu lar.</i></h1>
+    <p>Da jiboia que se espalha pela estante ao cacto que cabe na janela.</p>
+    <button type="button" class="btn-explorar" (click)="rolarParaCatalogo()">
+      Explorar plantas
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 12h17m-7-7 7 7-7 7" />
+      </svg>
+    </button>
+  </div>
+</section>
+
+<!-- Seção do catálogo de plantas -->
+<section class="catalogo" id="catalogo">
+  <h2>Nossas plantas</h2>
+
+  @if (carregando()) {
+    <p class="estado">Carregando plantas...</p>
+  } @else if (erroCarregamento()) {
+    <div class="erro-bloco" role="alert">
+      <p class="alerta erro">{{ erroCarregamento() }}</p>
+      <button type="button" class="btn btn-contorno" (click)="carregarProdutos()">
+        Tentar novamente
+      </button>
     </div>
-    </header>
-    @if(carregando()) {
-        <p>Carregando Produtos...</p>
-    }
-    @else if(erroCarregamento()) {
-        <p class="erro">{{ erroCarregamento() }}</p>
-    }
-    @else if(produtosExibidos().length == 0){
-        <p class="vazio">Nenhum produto encontrado para ser exibido.</p>
-    }
-    @else {
-        <div class="grid">
-            @for(prod of produtosExibidos(); track prod.id){
-                <app-card-produto [produto]="prod">
-                </app-card-produto>
-            }
-        </div>
-    }
+  } @else if (produtos().length === 0) {
+    <p class="estado">Nenhuma planta disponível no momento.</p>
+  } @else {
+    <div class="grid">
+      @for (produto of produtos(); track produto.id) {
+        <app-card-produto [produto]="produto" />
+      }
+    </div>
+  }
 </section>

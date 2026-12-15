@@ -1,4 +1,34 @@
 <section class="sobre">
-    <h2>Sobre a loja</h2>
-    <p>Desenvolvido durante a disciplina de Técnicas de Programação 1.</p>
+  <header class="intro">
+    <h1>Sobre a PlantBox</h1>
+    <p>
+      Uma samambaia no alto da estante muda o desenho da sala. Uma pequena suculenta já dá outra
+      cara à mesa de trabalho. A PlantBox nasceu da ideia de ajudar você a encontrar uma planta para
+      o espaço que tem.
+    </p>
+  </header>
+
+  <div class="blocos">
+    <article class="painel">
+      <h2>Da sala de aula à vitrine</h2>
+      <p>
+        Somos cinco estudantes do IFSP. Criamos a PlantBox na disciplina de Técnicas de Programação
+        I para explorar o caminho de uma compra, desde a escolha da planta até o registro do pedido.
+      </p>
+    </article>
+
+    <article class="painel painel-equipe">
+      <h2>Quem fez</h2>
+      <p>Carol, Eric, Gabriel, Gustavo e Pedro.</p>
+      <ul class="equipe" aria-label="Integrantes do grupo">
+        @for (nome of integrantes; track nome) {
+          <li>{{ nome }}</li>
+        }
+      </ul>
+    </article>
+  </div>
+
+  <div class="acoes">
+    <a class="btn btn-primario btn-conhecer" routerLink="/produtos">Conhecer as plantas</a>
+  </div>
 </section>

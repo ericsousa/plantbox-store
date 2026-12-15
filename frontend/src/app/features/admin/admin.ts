@@ -1,49 +1,45 @@
-import { CurrencyPipe, registerLocaleData } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import localePt from '@angular/common/locales/pt';
-import { Component, inject, LOCALE_ID, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import {
-  AdminProdutoService,
-  ProdutoAdmin,
-  ProdutoAdminPayload,
-} from './admin-produto.service';
-
-// Registra o formato brasileiro (R$ 29,90) para o CurrencyPipe
-registerLocaleData(localePt);
+import { DadosProduto, Produto } from '../../model/produto';
+import { ImagemProduto } from '../../shared/imagem-produto/imagem-produto';
+import { ProdutoService } from '../produtos/services/produto.service';
 
 @Component({
   selector: 'app-admin',
-  imports: [FormsModule, CurrencyPipe],
+  imports: [FormsModule, CurrencyPipe, ImagemProduto],
   templateUrl: './admin.html',
   styleUrl: './admin.css',
-  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
 })
 export class Admin implements OnInit {
-  private adminService = inject(AdminProdutoService);
+  private produtoService = inject(ProdutoService);
 
-  // Estado da listagem (carregando, lista, erro)
-  produtos = signal<ProdutoAdmin[]>([]);
+  // Estado da listagem de produtos (carregando, lista e erro)
+  produtos = signal<Produto[]>([]);
   carregando = signal(false);
   erroLista = signal('');
 
-  // Estado do formulário único (criar quando editandoId é null, editar quando tem ID)
+  // Estado do formulário único (cria quando editandoId é null; edita quando tem ID)
   editandoId = signal<number | null>(null);
   salvando = signal(false);
   erroFormulario = signal('');
   mensagemSucesso = signal('');
 
-  // Estado de confirmação e bloqueio da exclusão
+  // Estado de confirmação inline e bloqueio durante a exclusão
   confirmandoExclusaoId = signal<number | null>(null);
   excluindoId = signal<number | null>(null);
   erroAcao = signal('');
 
-  // Campos ligados ao formulário com [(ngModel)]
+  // Estoque visto ao abrir a edição para evitar sobrescrever vendas simultâneas
+  private estoqueOriginal = 0;
+
+  // Campos ligados ao formulário via [(ngModel)]
   form = {
     nome: '',
     preco: null as number | null,
-    imagemUrl: '',
     estoque: null as number | null,
+    imagemUrl: '',
   };
 
   ngOnInit(): void {
@@ -54,7 +50,7 @@ export class Admin implements OnInit {
     this.carregando.set(true);
     this.erroLista.set('');
 
-    this.adminService.listar().subscribe({
+    this.produtoService.listar().subscribe({
       next: (lista) => {
         this.produtos.set(lista);
         this.carregando.set(false);
@@ -68,13 +64,14 @@ export class Admin implements OnInit {
     });
   }
 
-  iniciarEdicao(produto: ProdutoAdmin): void {
+  iniciarEdicao(produto: Produto): void {
     this.editandoId.set(produto.id);
+    this.estoqueOriginal = produto.estoque;
     this.form = {
       nome: produto.nome,
       preco: produto.preco,
-      imagemUrl: produto.imagemUrl ?? '',
       estoque: produto.estoque,
+      imagemUrl: produto.imagemUrl ?? '',
     };
     this.erroFormulario.set('');
     this.erroAcao.set('');
@@ -84,6 +81,7 @@ export class Admin implements OnInit {
 
   cancelarEdicao(): void {
     this.editandoId.set(null);
+    this.estoqueOriginal = 0;
     this.limparFormulario();
     this.erroFormulario.set('');
   }
@@ -103,7 +101,7 @@ export class Admin implements OnInit {
     const idAtual = this.editandoId();
 
     if (idAtual === null) {
-      this.adminService.criar(payload).subscribe({
+      this.produtoService.criar(payload).subscribe({
         next: (criado) => {
           this.produtos.update((lista) => [...lista, criado]);
           this.limparFormulario();
@@ -118,20 +116,36 @@ export class Admin implements OnInit {
         },
       });
     } else {
-      this.adminService.atualizar(idAtual, payload).subscribe({
+      this.produtoService.atualizar(idAtual, payload, this.estoqueOriginal).subscribe({
         next: (atualizado) => {
           this.produtos.update((lista) =>
             lista.map((item) => (item.id === atualizado.id ? atualizado : item))
           );
           this.editandoId.set(null);
+          this.estoqueOriginal = 0;
           this.limparFormulario();
           this.mensagemSucesso.set('Produto atualizado com sucesso.');
           this.salvando.set(false);
         },
         error: (err: HttpErrorResponse) => {
-          this.erroFormulario.set(
-            this.extrairMensagemErro(err, 'Não foi possível atualizar o produto.')
-          );
+          // 409 com ESTOQUE_ALTERADO: alguém comprou ou alterou o estoque durante a edição.
+          // Encerramos o modo de edição e recarregamos a lista para evitar reenviar o estoque antigo.
+          if (err.status === 409 && err.error?.codigo === 'ESTOQUE_ALTERADO') {
+            this.editandoId.set(null);
+            this.estoqueOriginal = 0;
+            this.limparFormulario();
+            this.erroFormulario.set(
+              this.extrairMensagemErro(
+                err,
+                'O estoque deste produto foi alterado durante a edição. Confira a lista atualizada e abra a edição novamente.'
+              )
+            );
+            this.carregarProdutos();
+          } else {
+            this.erroFormulario.set(
+              this.extrairMensagemErro(err, 'Não foi possível atualizar o produto.')
+            );
+          }
           this.salvando.set(false);
         },
       });
@@ -148,16 +162,16 @@ export class Admin implements OnInit {
     this.confirmandoExclusaoId.set(null);
   }
 
-  confirmarExclusao(produto: ProdutoAdmin): void {
+  confirmarExclusao(produto: Produto): void {
     if (this.excluindoId() !== null) return;
 
     this.excluindoId.set(produto.id);
     this.erroAcao.set('');
     this.mensagemSucesso.set('');
 
-    this.adminService.excluir(produto.id).subscribe({
+    this.produtoService.excluir(produto.id).subscribe({
       next: () => {
-        // 204 No Content: remove o item da tabela e limpa edição se era o mesmo produto
+        // 204 No Content: remove o item da tabela e limpa a edição se era o mesmo produto
         this.produtos.update((lista) => lista.filter((item) => item.id !== produto.id));
         if (this.editandoId() === produto.id) {
           this.cancelarEdicao();
@@ -167,7 +181,7 @@ export class Admin implements OnInit {
         this.mensagemSucesso.set('Produto excluído com sucesso.');
       },
       error: (err: HttpErrorResponse) => {
-        // 409 Conflict: mantém a linha na tabela e orienta zerar o estoque
+        // 409 Conflict: mantém o produto na tabela e orienta zerar o estoque
         if (err.status === 409) {
           this.erroAcao.set(
             err.error?.erro ??
@@ -184,11 +198,15 @@ export class Admin implements OnInit {
     });
   }
 
-  // Valida todos os campos antes de chamar a API e retorna o DTO pronto
-  private montarPayloadValidado(): ProdutoAdminPayload | null {
+  // Valida todos os campos do formulário antes de enviar a requisição à API
+  private montarPayloadValidado(): DadosProduto | null {
     const nome = this.form.nome.trim();
     if (!nome) {
       this.erroFormulario.set('Informe o nome do produto.');
+      return null;
+    }
+    if (nome.length > 150) {
+      this.erroFormulario.set('O nome do produto deve ter no máximo 150 caracteres.');
       return null;
     }
 
@@ -199,6 +217,10 @@ export class Admin implements OnInit {
     const preco = Number(this.form.preco);
     if (!Number.isFinite(preco) || preco < 0) {
       this.erroFormulario.set('O preço deve ser um número maior ou igual a zero.');
+      return null;
+    }
+    if (Math.round(preco * 100) / 100 !== preco) {
+      this.erroFormulario.set('O preço deve ter no máximo 2 casas decimais.');
       return null;
     }
 
@@ -224,13 +246,18 @@ export class Admin implements OnInit {
     this.form = {
       nome: '',
       preco: null,
-      imagemUrl: '',
       estoque: null,
+      imagemUrl: '',
     };
   }
 
   private extrairMensagemErro(err: HttpErrorResponse, padrao: string): string {
-    if (err.error?.erro) return err.error.erro;
+    if (typeof err.error?.erro === 'string' && err.error.erro.trim()) {
+      return err.error.erro;
+    }
+    if (err.status === 0) {
+      return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+    }
     if (err.status === 401) return 'Sessão expirada. Faça login novamente.';
     if (err.status === 403) return 'Acesso permitido apenas para administradores.';
     return padrao;

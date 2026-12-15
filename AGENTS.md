@@ -5,9 +5,9 @@ E-commerce acadêmico de plantas (*Técnicas de Programação I — Angular*), c
 ## Estrutura do Repositório
 
 - `backend/` — API REST em Node.js + Express 5 + TypeScript (`tsx watch`), porta padrão `3000`, pronta para rodar localmente e como Serverless Function na Vercel (`src/server.ts`).
-- `frontend/` — Aplicação Angular 21 (standalone components, signals, Angular Material, Vitest, `@angular/ssr` com CSR nas rotas dinâmicas/autenticadas), porta padrão `4200`.
+- `frontend/` — Aplicação Angular 21 (standalone components, signals, CSS customizado responsivo, Vitest, `@angular/ssr` com CSR nas rotas dinâmicas/autenticadas), porta padrão `4200`.
 - `database/` — Scripts SQL do banco PostgreSQL/Neon (`schema.sql` e `seed.sql`).
-- `docs/` — Documentação técnica do projeto (ex.: `docs/banco-de-dados.md`).
+- `docs/` — Documentação técnica e didática do projeto (índice em `docs/README.md`, modelagem em `docs/04-banco-de-dados.md`, arguição e treino de bugs).
 - `.agents/` — Contexto modular (`.agents/context/`) e skills sob demanda (`.agents/skills/`).
 - `.memory/` — Memória local individual (ignorada no Git; não versionar).
 
@@ -44,6 +44,7 @@ Leia os arquivos abaixo apenas quando a tarefa precisar:
 - **Guia geral de instalação, execução, testes e build**: `README.md`
 - **Escopo, 5 telas do protótipo e divisão do time**: `.agents/context/project.md`
 - **Contrato da API REST, banco (Neon/PostgreSQL) e ambientes Angular**: `.agents/context/api-and-db.md`
-- **Modelagem ER e regras do banco**: `docs/banco-de-dados.md`
+- **Índice da documentação técnica e guias de estudo**: `docs/README.md`
+- **Modelagem ER e regras do banco**: `docs/04-banco-de-dados.md`
 - **Status local da sessão (se existir no ambiente)**: `.memory/status.md`
 - **Skills disponíveis**: `.agents/skills/git-pr-flow/SKILL.md`

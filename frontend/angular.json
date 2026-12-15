@@ -7,7 +7,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "loja-tp1-angular": {
+    "plantbox-store": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -25,7 +25,7 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/material-theme.scss", "src/styles.css"],
+            "styles": ["src/styles.css"],
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
@@ -69,16 +69,17 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "loja-tp1-angular:build:production"
+              "buildTarget": "plantbox-store:build:production"
             },
             "development": {
-              "buildTarget": "loja-tp1-angular:build:development"
+              "buildTarget": "plantbox-store:build:development"
             }
           },
           "defaultConfiguration": "development"
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": { "providersFile": "src/idioma.ts" }
         }
       }
     }

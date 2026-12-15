@@ -1,73 +1,165 @@
-header {
-    background: #1b6e25;
-    color: white;
-    padding: 10px;
-    text-align: right;
-    height: 80px
+/* Cabeçalho limpo do protótipo V3 sobre o fundo #fcfbf7 */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: clamp(68px, 7vw, 96px);
+  color: var(--verde-escuro);
+  font-size: clamp(13px, 1.15vw, 16px);
 }
 
-h1 {
-  background: #1b6e25;  
-  color: white;
-  padding: 0px;
-  padding-left: 80px;
-  text-align: left;
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--verde-escuro);
+  font-size: clamp(22px, 2.2vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  text-decoration: none;
 }
 
-
-header nav a {
-    color: white;
-    margin: 0 10px;
-    text-decoration: none;
-    font-size:x-large
+.marca img {
+  display: block;
+  width: 1.28em;
+  height: 1.28em;
 }
 
-header img{
-    float: left;
-    position: absolute;
-    left: 0;
-    padding-left: 10px;
-    height: 90px;
+.nav-principal {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 3vw, 42px);
 }
 
-.cart-wrapper {
-    position: relative;
+.nav-principal a,
+.nav-principal button,
+.sessao a,
+.sessao button,
+.menu-mobile a,
+.menu-mobile button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-principal a:hover,
+.nav-principal button:hover,
+.sessao a:hover,
+.sessao button:hover,
+.menu-mobile a:hover,
+.menu-mobile button:hover,
+.link-carrinho:hover,
+.btn-menu:hover {
+  opacity: 0.72;
+}
+
+/* Destaque sutil no item da rota atual */
+.nav-principal a.ativo,
+.sessao a.ativo,
+.menu-mobile a.ativo {
+  border-bottom: 1.5px solid var(--verde-escuro);
+  font-weight: 600;
+}
+
+.ferramentas {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.7vw, 24px);
+}
+
+.sessao {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+
+.link-carrinho {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  color: var(--verde-escuro);
+  text-decoration: none;
+}
+
+.link-carrinho.ativo {
+  font-weight: 700;
+}
+
+.link-carrinho svg,
+.btn-menu svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--verde);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.btn-menu {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--verde-escuro);
+  cursor: pointer;
+}
+
+.menu-mobile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 12px 0 18px;
+  border-top: 1px solid #dedfd5;
+  color: var(--verde-escuro);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 690px) {
+  .nav-principal,
+  .sessao {
+    display: none;
+  }
+
+  .btn-menu {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.6rem;
-    text-decoration: none;
-    color: #111;
-    cursor: pointer;
   }
-  
-  .cart-wrapper:hover {
-    opacity: 0.8;
+
+  .marca {
+    font-size: 22px;
   }
-  
-  .cart-icon {
-    font-size: 1.5rem;
-    line-height: 1;
+}
+
+@media (min-width: 691px) {
+  .menu-mobile {
+    display: none;
   }
-  
-  .cart-link {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  
-  .badge {
-    position: absolute;
-    top: -15px;
-    right: -15px;
-    background: #d32f2f;
-    color: #fff;
-    padding: 1px 1px;
-    font-size: 0.7rem;
-    font-weight: 500;
-    min-width: 10px;
-    text-align: center;
-    border: 2px solid #fff;
-    border-radius: 100px;
-  }
+}

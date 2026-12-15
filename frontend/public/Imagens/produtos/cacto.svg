@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
+  <!-- Braço esquerdo -->
+  <rect x="34" y="34" width="11" height="24" rx="5.5" fill="#538156"/>
+  <rect x="34" y="48" width="22" height="10" rx="5" fill="#538156"/>
+  <!-- Braço direito -->
+  <rect x="75" y="26" width="11" height="24" rx="5.5" fill="#538156"/>
+  <rect x="64" y="40" width="22" height="10" rx="5" fill="#538156"/>
+  <!-- Tronco -->
+  <rect x="49" y="16" width="22" height="52" rx="11" fill="#83a363"/>
+  <!-- Listras -->
+  <path d="M60 22 V64 M54 26 V64 M66 26 V64" stroke="#305d40" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Florzinha no topo -->
+  <circle cx="60" cy="15" r="4" fill="#d97b88"/>
+  <rect x="40" y="64" width="40" height="6" fill="#b25d40"/>
+  <path d="M43 70 L77 70 L73 94 L47 94 Z" fill="#d4855e"/>
+</svg>
